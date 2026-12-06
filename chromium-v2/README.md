@@ -41,3 +41,7 @@ Zdroj natívneho CSV importu: https://chromium.googlesource.com/chromium/src/+/H
 Obmedzenia Google Sync: https://blog.chromium.org/2021/01/limiting-private-api-availability-in.html
 
 Verejný build 1.x nesmie byť nahradený, kým nový prehliadač nesplní kritériá vyššie.
+
+## Prenos údajov a synchronizácia bez Googlu
+
+Pozri [SYNC.md](SYNC.md) a lokálny export záložiek `export-bookmarks.ps1`. Rozšírenia a synchronizácia zatiaľ neboli otestované vo WOLF 2.0.
