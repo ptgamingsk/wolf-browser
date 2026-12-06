@@ -183,9 +183,50 @@ internal sealed partial class Browser
                     form.Children.Add(feedback);profiles.Children.Add(form);
                     var profileHint=Detail("Profily majú samostatné záložky, históriu, nastavenia, heslá WebView2, cookies a rozšírenia. Nie sú bezpečnostnou hranicou medzi používateľmi Windows.",12);profileHint.Foreground=Muted;page.Children.Add(profileHint);break;
                 case "Heslá a automatické vypĺňanie":
-                    Heading(section,"Nastavenia uložených hesiel a formulárov v aktuálnom profile.");
-                    var passwords=Card("Heslá a formuláre","Spravuje ich WebView2; nejde o synchronizáciu s Google účtom.");
-                    LinkButton(passwords,"Správca hesiel WOLF (beta)",()=>OpenTool(ShowPasswordVault));LinkButton(passwords,"Nastavenia hesiel",()=>OpenTool(ShowPasswordSettings));LinkButton(passwords,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));break;
+                {
+                    var autofillTitle=new TextBlock{Text="Automatické vypĺňanie a heslá",Foreground=White,FontSize=22,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,5)};
+                    page.Children.Add(autofillTitle);
+                    page.Children.Add(new TextBlock{Text="Spravuj uložené heslá a údaje na jednoduchšie prihlasovanie a vypĺňanie formulárov.",Foreground=Muted,FontSize=13,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,MaxWidth=390,Margin=new Thickness(0,0,0,16)});
+                    var autofillProfile=ProfileCard();
+                    var identity=new DockPanel{LastChildFill=true};
+                    var picture=new Border{Width=42,Height=42,CornerRadius=new CornerRadius(21),Background=B("#314238"),Child=WolfMark(28),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0)};DockPanel.SetDock(picture,Dock.Left);identity.Children.Add(picture);
+                    var profileNames=new StackPanel{VerticalAlignment=VerticalAlignment.Center};profileNames.Children.Add(SettingLabel(profileLabel));profileNames.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=12,Margin=new Thickness(0,3,0,0)});identity.Children.Add(profileNames);
+                    autofillProfile.Children.Add(SettingRow(identity,()=>ShowPage("Váš profil"),64));
+                    var sectionLabel=SettingLabel("Automatické vypĺňanie a heslá");sectionLabel.Margin=new Thickness(0,12,0,14);page.Children.Add(sectionLabel);
+                    void SummaryItems(StackPanel parent,(string Icon,string Text,Action? Action)[] items){
+                        parent.Children.Add(new Border{Height=1,Background=settingsRule,Margin=new Thickness(18,0,18,0)});
+                        var summary=new System.Windows.Controls.Primitives.UniformGrid{Columns=items.Length,Margin=new Thickness(12,2,12,3)};
+                        foreach(var item in items){
+                            var line=new DockPanel{LastChildFill=true};
+                            var icon=MenuIcon(item.Icon,item.Action==null?Muted:White,15);icon.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(icon,Dock.Left);line.Children.Add(icon);
+                            line.Children.Add(new TextBlock{Text=item.Text,Foreground=item.Action==null?Muted:White,FontSize=12,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                            if(item.Action is Action run){
+                                var button=new Button{Content=line,Foreground=White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(8,10,8,10),MinHeight=46,HorizontalContentAlignment=HorizontalAlignment.Stretch,Cursor=System.Windows.Input.Cursors.Hand,Template=SettingsButtonTemplate()};
+                                button.Click+=(_,_)=>run();summary.Children.Add(button);
+                            }else{
+                                summary.Children.Add(new Border{Child=line,Padding=new Thickness(8,10,8,10),MinHeight=46,ToolTip="Zatiaľ nepodporované v správcovi WOLF"});
+                            }
+                        }
+                        parent.Children.Add(summary);
+                    }
+                    void UnavailableCard(string title,(string Icon,string Text,Action? Action)[] items){
+                        var c=ProfileCard();
+                        var row=new DockPanel{LastChildFill=true,Margin=new Thickness(20,0,20,0),MinHeight=48};
+                        var unavailable=new TextBlock{Text="Zatiaľ nepodporované",FontSize=11,Foreground=Muted,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0)};DockPanel.SetDock(unavailable,Dock.Right);row.Children.Add(unavailable);row.Children.Add(SettingLabel(title));c.Children.Add(row);SummaryItems(c,items);
+                    }
+                    string passwordCount;try{passwordCount=ReadVault().Count.ToString();}catch{passwordCount="nedostupné";}
+                    var passwordCard=ProfileCard();passwordCard.Children.Add(SettingRow(SettingLabel("Správca hesiel WOLF"),()=>OpenTool(ShowPasswordVault)));
+                    SummaryItems(passwordCard,new (string,string,Action?)[]{("key","Heslá ("+passwordCount+")",()=>OpenTool(ShowPasswordVault)),("user","Prístupové kľúče",null)});
+                    UnavailableCard("Platby",new (string,string,Action?)[]{("window","Kreditné a debetné karty",null),("folder","Čísla IBAN",null),("star","Vernostné karty",null)});
+                    UnavailableCard("Kontaktné údaje",new (string,string,Action?)[]{("user","Adresy",null)});
+                    UnavailableCard("Doklady totožnosti",new (string,string,Action?)[]{("user","Vodičské preukazy",null),("user","Preukazy totožnosti",null),("folder","Pasy",null)});
+                    UnavailableCard("Cestovanie",new (string,string,Action?)[]{("globe","Cestovné informácie",null),("window","Vozidlá",null)});
+                    var options=ProfileCard();
+                    LinkButton(options,"Nastavenia ukladania a vypĺňania",()=>OpenTool(()=>ShowPasswordManagerSection("Nastavenia")));ProfileRule(options);
+                    LinkButton(options,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));
+                    var note=Detail("Počet hesiel zobrazuje iba lokálny trezor WOLF. Heslá WebView2 a údaje Google účtu sa nezapočítavajú. Automatické vypĺňanie bežných formulárov cez WebView2 zostáva dostupné v nastaveniach.",12);note.Foreground=Muted;page.Children.Add(note);
+                    break;
+                }
                 case "Súkromie a zabezpečenie":
                     Heading(section,"Ochrana pred sledovaním, história a údaje stránok.");
                     var privacy=Card("Ochrana súkromia");
