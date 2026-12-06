@@ -149,7 +149,8 @@ internal sealed partial class Browser
         };
         var html=Btn("Importovať záložky z HTML","Vyber HTML export záložiek z Chrome",()=>ImportBookmarkHtml(d,message),250);html.FontSize=14;html.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(html);
         stack.Children.Add(message);
-        var info=Text("Otvorené karty: v Chrome stlač Ctrl+Shift+D a ulož všetky karty do priečinka záložiek. Potom importuj záložky. Priečinky sa prenesú ako plochý zoznam. Heslá, cookies, prihlásenia a Google Sync sa neimportujú.",12);info.Foreground=Muted;stack.Children.Add(info);
+        var pw=Btn("Importovať heslá z CSV","Vyber oficiálny export hesiel z Chrome",()=>{try{ImportVaultCsv();}catch(Exception ex){message.Text="Import hesiel zlyhal: "+ex.Message;}},250);pw.FontSize=14;pw.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(pw);
+        var info=Text("Otvorené karty: v Chrome stlač Ctrl+Shift+D a ulož všetky karty do priečinka záložiek. Potom importuj záložky. Priečinky sa prenesú ako plochý zoznam. Heslá prenes samostatne pomocou CSV exportu z Chrome. Cookies, prihlásenia a Google Sync sa neimportujú.",12);info.Foreground=Muted;stack.Children.Add(info);
         d.ShowDialog();
     }
     void ImportBookmarkHtml(Window owner,TextBlock message)

@@ -43,7 +43,7 @@ internal sealed partial class Browser
         }
         var header=new Grid{Margin=new Thickness(8,0,6,0)};
         header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        var first=new StackPanel();var second=new StackPanel();
+        var first=new StackPanel();var second=new StackPanel();var middle=new StackPanel();
         var sourceText=new TextBlock{Text=TranslateLabel(source),TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold};
         var targetText=new TextBlock{Text=TranslateLabel(translateTarget),TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold};
         var sourceTab=Flat(sourceText,()=>ShowChoices(true),"Pôvodný jazyk");sourceTab.Foreground=Green;first.Children.Add(sourceTab);first.Children.Add(new Border{Height=2,Background=Green});
@@ -51,7 +51,7 @@ internal sealed partial class Browser
         header.Children.Add(first);Grid.SetColumn(second,1);header.Children.Add(second);
         var more=Flat("⋮",ShowOptions,"Možnosti prekladu",36);Grid.SetColumn(more,2);header.Children.Add(more);
         var close=Flat("×",()=>popup.IsOpen=false,"Zavrieť",32);Grid.SetColumn(close,3);header.Children.Add(close);body.Children.Add(header);
-        var middle=new StackPanel();body.Children.Add(middle);
+        body.Children.Add(middle);
         body.Children.Add(new Border{Height=1,Background=B("#41474B")});
         var footer=new Border{Background=B("#282C30"),Padding=new Thickness(14,9,14,9),Child=new TextBlock{Text="WOLF Preklad • Google Translate",Foreground=Muted,FontSize=12}};body.Children.Add(footer);
         void Row(string caption,Action action)

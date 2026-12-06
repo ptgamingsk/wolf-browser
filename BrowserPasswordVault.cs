@@ -150,6 +150,7 @@ internal sealed partial class Browser
                 Option(card,"Ponúkať ukladanie hesiel","Používa vstavané ukladanie WebView2. Tieto záznamy sa nezobrazujú v lokálnom trezore.",preferences.SavePasswords,v=>preferences=preferences with{SavePasswords=v});
                 Option(card,"Automaticky vypĺňať bežné údaje formulárov","Nastavenie WebView2; nejde o automatické prihlasovanie WOLF.",preferences.Autofill,v=>preferences=preferences with{Autofill=v});
                 CompactRow(card,"Šifrovanie v zariadení","Trezor používa Windows DPAPI. Iné programy rovnakého používateľa môžu mať prístup. Bez nezávislého bezpečnostného auditu.",MenuIcon("shield",Muted,18));
+                ActionLine(card,"Šifrovaný prenos hesiel","Voliteľný export a import lokálneho trezora cez WOLF Sync.","WOLF Sync",ShowWolfSync);
                 ActionLine(card,"Importovať heslá","Ručný import CSV z Chrome do lokálneho trezora; súbor sa neposiela na internet.","Vybrať súbor",()=>Run(()=>ImportVaultCsv()));
                 ActionLine(card,"Export hesiel","CSV nie je šifrovaný. Ulož ho iba do bezpečného lokálneho priečinka a po prenose ho vymaž.","Exportovať CSV",()=>Run(()=>ExportVaultCsv()));
                 CompactRow(card,"Windows Hello a prístupové kľúče","Zatiaľ nepodporované. Automatické prihlasovanie, zmena uniknutého hesla a kontrola únikov tiež nie sú implementované.",null);
