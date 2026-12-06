@@ -70,7 +70,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.11.1 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.2 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -130,9 +130,9 @@ internal sealed partial class Browser : Window
         content.Background=Ink;content.Margin=new Thickness(6,0,6,6);Grid.SetRow(bookmarkBar,2);root.Children.Add(bookmarkBar);RefreshBookmarksBar();Grid.SetRow(content,3);root.Children.Add(content);
         status.Foreground=Muted;status.TextWrapping=TextWrapping.Wrap;status.Margin=new Thickness(20);content.Children.Add(status);
         if(!privateMode)RestoreWindowLayout();
-        Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode){StartUpdateCheck();StartAutoSync();}StartMemorySaver();if(newWindow)await AddTab(initialUrl);else await RestoreSession(initialUrl);}};
+        Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode){ReadUpdateCompletion();StartUpdateCheck();StartAutoSync();}StartMemorySaver();if(newWindow)await AddTab(initialUrl);else await RestoreSession(initialUrl);if(!closing&&!privateMode)ShowUpdateCompletion();}};
         PreviewKeyDown+=OnKey;
-        Closing+=(_,e)=>{if(!closing&&installOnClose&&!installingUpdate){if(TryInstallOnExit(e))return;}if(!privateMode){SaveWindowLayout();if(!skipSessionSave&&tabs.Count>0)SaveSession();}closing=true;StopUpdateCheck();memoryTimer.Stop();autoSyncTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;RemoveSettings(t);if(t.Initialized)t.Web.Dispose();}};
+        Closing+=(_,e)=>{if(!closing&&!updateCloseAllowed){if(installExitStarted||installingUpdate){e.Cancel=true;return;}if(ShouldInstallOnExit()&&TryInstallOnExit(e))return;}if(!privateMode){SaveWindowLayout();if(!skipSessionSave&&tabs.Count>0)SaveSession();}closing=true;StopUpdateCheck();memoryTimer.Stop();autoSyncTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;RemoveSettings(t);if(t.Initialized)t.Web.Dispose();}};
         UpdateShield();RefreshNav();
     }
     CoreWebView2? Core=>active?.Web.CoreWebView2;
