@@ -70,7 +70,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.11.3 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -119,7 +119,10 @@ internal sealed partial class Browser : Window
         address.Background=Brushes.Transparent;address.Foreground=White;address.CaretBrush=White;address.BorderThickness=new Thickness(0);address.FontSize=14;address.Padding=new Thickness(0);address.VerticalContentAlignment=VerticalAlignment.Center;
         address.ToolTip="Vyhľadaj alebo zadaj webovú adresu • Alt+Enter otvorí výsledok v novej karte";ConfigureOmnibox(addressShell);
         address.GotKeyboardFocus+=(_,_)=>addressShell.BorderBrush=Green;address.LostKeyboardFocus+=(_,_)=>addressShell.BorderBrush=B("#343B40");
-        Grid.SetColumn(address,1);addrGrid.Children.Add(address);bookmarkStar=ToolbarIcon("star","Pridať záložku (Ctrl+D)",Bookmark,32);Grid.SetColumn(bookmarkStar,2);addrGrid.Children.Add(bookmarkStar);
+        Grid.SetColumn(address,1);addrGrid.Children.Add(address);
+        var addressActions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        if(!privateMode){translateButton=ToolbarIcon("language","Preložiť stránku",TranslatePublicPage,32);addressActions.Children.Add(translateButton);}
+        bookmarkStar=ToolbarIcon("star","Pridať záložku (Ctrl+D)",Bookmark,32);addressActions.Children.Add(bookmarkStar);Grid.SetColumn(addressActions,2);addrGrid.Children.Add(addressActions);
         addressShell.Child=addrGrid;Grid.SetColumn(addressShell,1);nav.Children.Add(addressShell);
         var right=new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(6,0,8,0), VerticalAlignment=VerticalAlignment.Center };
         shieldButton=ToolbarIcon("shield","Základné blokovanie reklám",ToggleAds);right.Children.Add(shieldButton);

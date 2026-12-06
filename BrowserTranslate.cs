@@ -1,13 +1,91 @@
+using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
 namespace WolfBrowser;
 internal sealed partial class Browser
 {
-    void TranslatePublicPage()
+    Button? translateButton;
+    Popup? translatePopup;
+    string translateTarget="sk";
+    static readonly (string Code,string Label)[] TranslateLanguages={
+        ("auto","Rozpoznať jazyk"),("sk","slovenčina"),("cs","čeština"),("en","angličtina"),("de","nemčina"),
+        ("pl","poľština"),("hu","maďarčina"),("fr","francúzština"),("es","španielčina"),("it","taliančina"),
+        ("uk","ukrajinčina"),("ru","ruština"),("nl","holandčina"),("pt","portugalčina"),("ro","rumunčina"),
+        ("hr","chorvátčina"),("tr","turečtina"),("ja","japončina"),("ko","kórejčina"),("zh-CN","čínština")
+    };
+    static string TranslateLabel(string code)=>TranslateLanguages.FirstOrDefault(x=>x.Code==code).Label??"Rozpoznať jazyk";
+    async void TranslatePublicPage()
     {
-        if(privateMode||active?.IsHome!=false||!Allowed(active.PendingUrl)||!Uri.TryCreate(active.PendingUrl,UriKind.Absolute,out var uri))return;
+        if(privateMode||closing)return;
+        if(translatePopup?.IsOpen==true){translatePopup.IsOpen=false;return;}
+        var tab=active;
+        if(tab==null||tab.IsHome||tab.SettingsPanel!=null||!Allowed(tab.PendingUrl)||!Uri.TryCreate(tab.PendingUrl,UriKind.Absolute,out var uri)){MessageBox.Show(this,"Najprv otvor verejnú webovú stránku.","WOLF Preklad");return;}
         if(!string.IsNullOrEmpty(uri.UserInfo)||uri.IsLoopback){MessageBox.Show(this,"Lokálne adresy sa neprekladajú.","WOLF Preklad");return;}
-        var url=uri.GetLeftPart(UriPartial.Path);
-        if(MessageBox.Show(this,"Otvoriť verejnú stránku v službe Google Translate? Google dostane adresu stránky bez parametrov a fragmentu. Nepoužívaj na súkromné stránky ani citlivé údaje. Preklad sa otvorí v novej karte.","WOLF Preklad",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        _=AddTab("https://translate.google.com/translate?sl=auto&tl=sk&u="+Uri.EscapeDataString(url));
+        string original=tab.PendingUrl!,url=uri.GetLeftPart(UriPartial.Path);
+        string source="auto";
+        bool sourceChosen=false;
+        if(fullScreen)ToggleFullScreen();
+        var anchor=translateButton??menuButton;
+        var popup=new Popup{PlacementTarget=anchor,Placement=PlacementMode.Bottom,HorizontalOffset=-235,VerticalOffset=5,AllowsTransparency=true,StaysOpen=false,PopupAnimation=PopupAnimation.None};
+        translatePopup=popup;
+        var body=new StackPanel{Width=322};
+        popup.Child=new Border{Background=B("#202428"),BorderBrush=B("#41474B"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),ClipToBounds=true,Child=body};
+        Button Flat(object caption,Action action,string tip="",double? width=null)
+        {
+            var b=new Button{Content=caption,Foreground=White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(10,8,10,8),FontSize=13,Cursor=Cursors.Hand,ToolTip=tip,MinHeight=32,HorizontalContentAlignment=HorizontalAlignment.Center};
+            if(width.HasValue)b.Width=width.Value;
+            var border=new FrameworkElementFactory(typeof(Border));border.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});border.SetValue(Border.CornerRadiusProperty,new CornerRadius(4));border.SetBinding(Border.PaddingProperty,new System.Windows.Data.Binding("Padding"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(presenter);
+            var template=new ControlTemplate(typeof(Button)){VisualTree=border};var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,Hover));template.Triggers.Add(hover);b.Template=template;b.Click+=(_,_)=>action();return b;
+        }
+        var header=new Grid{Margin=new Thickness(8,0,6,0)};
+        header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});header.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        var first=new StackPanel();var second=new StackPanel();
+        var sourceText=new TextBlock{Text=TranslateLabel(source),TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold};
+        var targetText=new TextBlock{Text=TranslateLabel(translateTarget),TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold};
+        var sourceTab=Flat(sourceText,()=>ShowChoices(true),"Pôvodný jazyk");sourceTab.Foreground=Green;first.Children.Add(sourceTab);first.Children.Add(new Border{Height=2,Background=Green});
+        var targetTab=Flat(targetText,StartTranslation,"Preložiť do zvoleného jazyka");second.Children.Add(targetTab);second.Children.Add(new Border{Height=2,Background=Brushes.Transparent});
+        header.Children.Add(first);Grid.SetColumn(second,1);header.Children.Add(second);
+        var more=Flat("⋮",ShowOptions,"Možnosti prekladu",36);Grid.SetColumn(more,2);header.Children.Add(more);
+        var close=Flat("×",()=>popup.IsOpen=false,"Zavrieť",32);Grid.SetColumn(close,3);header.Children.Add(close);body.Children.Add(header);
+        var middle=new StackPanel();body.Children.Add(middle);
+        body.Children.Add(new Border{Height=1,Background=B("#41474B")});
+        var footer=new Border{Background=B("#282C30"),Padding=new Thickness(14,9,14,9),Child=new TextBlock{Text="WOLF Preklad • Google Translate",Foreground=Muted,FontSize=12}};body.Children.Add(footer);
+        void Row(string caption,Action action)
+        {
+            var line=new DockPanel{LastChildFill=true};var chevron=new TextBlock{Text="›",Foreground=Muted,FontSize=15,Margin=new Thickness(10,0,2,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(chevron,Dock.Right);line.Children.Add(chevron);line.Children.Add(new TextBlock{Text=caption,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});var button=Flat(line,action);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.Width=282;middle.Children.Add(button);
+        }
+        void Normal(){middle.Children.Clear();Row("Vyberte jazyk, do ktorého chcete prekladať",()=>ShowChoices(false));}
+        void ShowChoices(bool originalLanguage)
+        {
+            middle.Children.Clear();Row("Späť",Normal);
+            var list=new StackPanel();
+            foreach(var language in TranslateLanguages.Where(x=>originalLanguage||x.Code!="auto")){
+                var choice=Flat(language.Label,()=>{if(originalLanguage){source=language.Code;sourceChosen=true;sourceText.Text=language.Label;}else{translateTarget=language.Code;targetText.Text=language.Label;}Normal();});choice.Foreground=(originalLanguage?source:translateTarget)==language.Code?Green:White;list.Children.Add(choice);
+            }
+            middle.Children.Add(new ScrollViewer{Content=list,MaxHeight=280,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        }
+        void ShowOptions(){middle.Children.Clear();Row("Zmeniť pôvodný jazyk",()=>ShowChoices(true));Row("Zmeniť cieľový jazyk",()=>ShowChoices(false));Row("Ponechať pôvodnú stránku",()=>popup.IsOpen=false);Row("Späť",Normal);}
+        void StartTranslation()
+        {
+            popup.IsOpen=false;
+            if(closing||tab.Closed||active!=tab||tab.PendingUrl!=original)return;
+            if(source==translateTarget){MessageBox.Show(this,"Vyber odlišný cieľový jazyk.","WOLF Preklad");return;}
+            if(MessageBox.Show(this,"Otvoriť verejnú stránku v službe Google Translate? Google dostane adresu bez parametrov a fragmentu. Nepoužívaj na súkromné stránky ani citlivé údaje. Preklad sa otvorí v novej karte.","WOLF Preklad",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            _=AddTab("https://translate.google.com/translate?sl="+Uri.EscapeDataString(source)+"&tl="+Uri.EscapeDataString(translateTarget)+"&u="+Uri.EscapeDataString(url));
+        }
+        body.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){popup.IsOpen=false;e.Handled=true;}};
+        popup.Closed+=(_,_)=>{if(translatePopup==popup)translatePopup=null;};
+        Normal();popup.IsOpen=true;
+        // Read only the page-declared language locally. Do not send page content to a third party.
+        if(tab.Initialized)try{
+            var json=await tab.Web.CoreWebView2.ExecuteScriptAsync("document.documentElement.lang || ''");
+            var lang=JsonSerializer.Deserialize<string>(json)?.Trim().ToLowerInvariant().Split('-')[0];
+            var found=TranslateLanguages.FirstOrDefault(x=>x.Code==lang);
+            if(!sourceChosen&&popup.IsOpen&&active==tab&&tab.PendingUrl==original&&found.Code!=null){source=found.Code;sourceText.Text=found.Label;}
+        }catch{}
     }
 }
