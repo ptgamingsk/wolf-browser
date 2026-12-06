@@ -10,7 +10,7 @@ namespace WolfBrowser;
 internal sealed partial class Browser
 {
     sealed record SyncVaultEntry(string Site,string User,string Password);
-    sealed record SyncPayload(int Schema,List<SavedPage> Bookmarks,List<SavedPage>? History,Preferences? Settings,List<SyncVaultEntry>? Passwords=null);
+    sealed record SyncPayload(int Schema,List<SavedPage> Bookmarks,List<SavedPage>? History,Preferences? Settings,List<SyncVaultEntry>? Passwords=null,List<SyncRevision>? VaultChanges=null);
     const int SyncRounds=600000;
     static readonly byte[] SyncMagic="WOLFSYNC1"u8.ToArray();
     const int SyncLimit=32*1024*1024;
@@ -40,8 +40,9 @@ internal sealed partial class Browser
             using var aes=new AesGcm(key,16);
             aes.Decrypt(data.AsSpan(25,12),data.AsSpan(53),data.AsSpan(37,16),plain,data.AsSpan(0,37));
             var p=JsonSerializer.Deserialize<SyncPayload>(plain)??throw new IOException("Neplatný obsah.");
-            if(p.Schema is not (1 or 2)||p.Bookmarks==null||p.Bookmarks.Count>100000||p.History?.Count>2000||p.Passwords?.Count>10000||p.Schema==1&&p.Passwords!=null)throw new IOException("Nepodporovaný obsah.");
+            if(p.Schema is not (1 or 2 or 3)||p.Bookmarks==null||p.Bookmarks.Count>100000||p.History?.Count>2000||p.Passwords?.Count>10000||p.Schema==1&&p.Passwords!=null||p.Schema!=3&&p.VaultChanges!=null||p.Schema==3&&(p.VaultChanges==null||p.VaultChanges.Count>20000||p.Passwords!=null))throw new IOException("Nepodporovaný obsah.");
             if(p.Passwords!=null&&p.Passwords.Any(x=>x==null||string.IsNullOrWhiteSpace(x.Site)||x.Site.Length>512||x.User==null||x.User.Length>512||string.IsNullOrEmpty(x.Password)||x.Password.Length>4096))throw new IOException("Neplatný obsah trezora.");
+            if(p.VaultChanges!=null&&p.VaultChanges.Any(x=>x==null||string.IsNullOrWhiteSpace(x.Site)||x.Site.Length>512||x.User==null||x.User.Length>512||x.Revision<1||x.Revision>=long.MaxValue-1||!Guid.TryParseExact(x.ChangeId,"N",out _)||x.Deleted&&x.Password!=null||!x.Deleted&&(string.IsNullOrEmpty(x.Password)||x.Password.Length>4096)))throw new IOException("Neplatná revízia trezora.");
             return p;
         }
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(plain);}
@@ -89,6 +90,7 @@ internal sealed partial class Browser
                 if(new FileInfo(picker.FileName).Length>SyncLimit)throw new IOException("Súbor je príliš veľký.");
                 var data=await File.ReadAllBytesAsync(picker.FileName);
                 var payload=await Task.Run(()=>DecryptSync(data,secret));
+                if(payload.Schema==3)throw new IOException("Tento súbor patrí automatickej synchronizácii hesiel.");
                 if(!d.IsVisible)return;
                 var seen=bookmarks.Select(x=>x.Url).ToHashSet(StringComparer.Ordinal);
                 var newBookmarks=payload.Bookmarks.Where(x=>ValidPage(x)&&seen.Add(x.Url)).ToList();

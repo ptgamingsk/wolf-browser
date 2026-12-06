@@ -13,7 +13,7 @@ using Microsoft.VisualBasic.FileIO;
 namespace WolfBrowser;
 internal sealed partial class Browser
 {
-    sealed record VaultEntry(string Site,string User,string Secret);
+    sealed record VaultEntry(string Site,string User,string Secret,long Revision=0,string ChangeId="",bool Deleted=false);
     sealed record VaultListItem(string Name,string User,VaultEntry Entry);
     static string VaultSiteLabel(string value)=>Uri.TryCreate(value,UriKind.Absolute,out var uri)&&(uri.Scheme=="https"||uri.Scheme=="http")&&!string.IsNullOrEmpty(uri.Host)?uri.Host:value;
     static bool IsPasswordManagerAddress(string? value)=>string.Equals(value?.Trim().TrimEnd('/'),"wolf://password-manager",StringComparison.OrdinalIgnoreCase);
@@ -26,31 +26,53 @@ internal sealed partial class Browser
         _=AddTab("wolf://password-manager");
         if(active!=null&&IsPasswordManagerAddress(active.InternalAddress))active.SettingsSelect?.Invoke(section);
     }
-    List<VaultEntry> ReadVault()
+    List<VaultEntry> ReadVault()=>ReadVaultRecords().Where(x=>!x.Deleted).ToList();
+    List<VaultEntry> ReadVaultRecords()
     {
         string path=Path.Combine(folder,"vault.json");
         if(!File.Exists(path))return new();
         if(new FileInfo(path).Length>32*1024*1024)throw new IOException("Trezor je príliš veľký.");
         var result=JsonSerializer.Deserialize<List<VaultEntry>>(File.ReadAllText(path))??throw new IOException("Neplatný trezor.");
-        if(result.Count>10000||result.Any(x=>x==null||x.Site==null||x.User==null||x.Secret==null))throw new IOException("Neplatný trezor.");
+        if(result.Count>20000||result.Any(x=>x==null||x.Site==null||x.User==null||x.Secret==null||x.Revision<0||x.Revision>=long.MaxValue-1)||result.GroupBy(x=>(x.Site,x.User)).Any(g=>g.Count()>1))throw new IOException("Neplatný trezor.");
         return result;
+    }
+    void WithVaultLock(Action action)
+    {
+        using var mutex=new System.Threading.Mutex(false,"Local\\WOLF-Vault-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.ToUpperInvariant()))));
+        bool held=false;
+        try{try{held=mutex.WaitOne(TimeSpan.FromSeconds(10));}catch(System.Threading.AbandonedMutexException){held=true;}
+            if(!held)throw new IOException("Trezor práve používa iné okno.");
+            action();
+        }finally{if(held)mutex.ReleaseMutex();}
+    }
+    void WriteVaultRecords(List<VaultEntry> records)
+    {
+        if(records.Count>20000||records.Count(x=>!x.Deleted)>10000)throw new IOException("Limit trezora bol prekročený.");
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(records);
+        if(bytes.Length>32*1024*1024)throw new IOException("Trezor je príliš veľký.");
+        string path=Path.Combine(folder,"vault.json"),temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{File.WriteAllBytes(temp,bytes);File.Move(temp,path,true);}finally{try{File.Delete(temp);}catch{}}
     }
     void ChangeVault(Action<List<VaultEntry>> change)
     {
-        string path=Path.Combine(folder,"vault.json");
-        // Serialise writes across WOLF windows of this profile; a failed read never replaces the existing vault.
-        using var mutex=new System.Threading.Mutex(false,"Local\\WOLF-Vault-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.ToUpperInvariant()))));
-        bool held=false;
-        try{
-            try{held=mutex.WaitOne(TimeSpan.FromSeconds(3));}catch(System.Threading.AbandonedMutexException){held=true;}
-            if(!held)throw new IOException("Trezor práve používa iné okno.");
-            var list=ReadVault();change(list);
-            if(list.Count>10000)throw new IOException("Limit trezora je 10 000 záznamov.");
-            var bytes=JsonSerializer.SerializeToUtf8Bytes(list);
-            if(bytes.Length>32*1024*1024)throw new IOException("Trezor je príliš veľký.");
-            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try{File.WriteAllBytes(temp,bytes);File.Move(temp,path,true);}finally{try{File.Delete(temp);}catch{}}
-        }finally{if(held)mutex.ReleaseMutex();}
+        WithVaultLock(()=>{
+            var previous=ReadVaultRecords().ToDictionary(x=>(x.Site,x.User));
+            var active=previous.Values.Where(x=>!x.Deleted).ToList();
+            change(active);
+            var next=active.ToDictionary(x=>(x.Site,x.User));
+            foreach(var pair in previous.ToArray()){
+                var old=pair.Value;
+                if(old.Deleted||next.ContainsKey(pair.Key))continue;
+                previous[pair.Key]=old with{Secret="",Deleted=true,Revision=checked(old.Revision+1),ChangeId=Guid.NewGuid().ToString("N")};
+            }
+            foreach(var pair in next){
+                var item=pair.Value;
+                previous.TryGetValue(pair.Key,out var old);
+                if(old!=null&&!old.Deleted&&old.Secret==item.Secret)continue;
+                previous[pair.Key]=item with{Deleted=false,Revision=checked((old?.Revision??0)+1),ChangeId=Guid.NewGuid().ToString("N")};
+            }
+            WriteVaultRecords(previous.Values.ToList());
+        });
     }
     void AttachPasswordManager(Tab t,string initial)
     {
