@@ -19,7 +19,7 @@ if not exist "%WOLF_ROOT%\depot_tools\gclient.bat" (
 )
 set "PATH=%WOLF_ROOT%\depot_tools;%PATH%"
 set "DEPOT_TOOLS_WIN_TOOLCHAIN=0"
-call gclient.bat || exit /b 1
+call gclient.bat help || exit /b 1
 if not exist "%WOLF_ROOT%\chromium" mkdir "%WOLF_ROOT%\chromium" || exit /b 1
 cd /d "%WOLF_ROOT%\chromium" || exit /b 1
 if exist src\.git (
@@ -34,5 +34,5 @@ git checkout --detach FETCH_HEAD || exit /b 1
 for /f %%i in ('git rev-parse HEAD') do set "WOLF_SHA=%%i"
 if not defined WOLF_SHA exit /b 1
 call gclient.bat sync --no-history --revision "src@%WOLF_SHA%" || exit /b 1
-git rev-parse HEAD
+git rev-parse HEAD > "%WOLF_ROOT%\prepared-revision.txt" || exit /b 1
 echo Source prepared. Next run build.cmd.

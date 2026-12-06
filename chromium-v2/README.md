@@ -45,3 +45,9 @@ Verejný build 1.x nesmie byť nahradený, kým nový prehliadač nesplní krit�
 ## Prenos údajov a synchronizácia bez Googlu
 
 Pozri [SYNC.md](SYNC.md) a lokálny export záložiek `export-bookmarks.ps1`. Rozšírenia a synchronizácia zatiaľ neboli otestované vo WOLF 2.0.
+
+## Zjednodušené lokálne zostavenie
+
+Po nainštalovaní nástrojov podľa upstream návodu spusti `START-WOLF-2.cmd -CheckOnly` v CMD. Overí voľné miesto, NTFS, Git a základnú prítomnosť C++ toolchainu. Na samotné zostavenie spusti `START-WOLF-2.cmd` a potvrď BUILD. Automaticky vyhľadá verejnú stabilnú verziu (bez prihlásenia), overí existenciu upstream tagu a spustí prípravu, build a izolovaný testovací profil. Voliteľne možno zadať `-Version 123.0.0.0` s reálne existujúcim podporovaným tagom. Pri opakovanom spustení použije zaznamenanú revíziu; neaktualizuje ju automaticky. Ak príprava zlyhá, neprepisuje existujúci checkout. Bezpečné riešenie je manuálne skontrolovať chybu a pripraviť nový samostatný checkout podľa upstream návodu. Nepoužívaj produkčné heslá v tomto vývojovom builde.
+
+Štandardný GitHub Windows runner má iba 14 GB SSD; upstream Chromium vyžaduje minimálne 100 GB voľného miesta. Preto sa tento build nespúšťa na existujúcom bezplatnom release workflow. Vhodný samostatný build počítač alebo dostatočne veľký runner je potrebný pred vydaním. Skripty ešte neboli vykonané na Windows; nevytvárajú hotový inštalátor, automatickú synchronizáciu ani natívnu WOLF identitu.
