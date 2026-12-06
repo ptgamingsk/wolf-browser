@@ -188,10 +188,10 @@ internal sealed partial class Browser
                     page.Children.Add(autofillTitle);
                     page.Children.Add(new TextBlock{Text="Spravuj uložené heslá a údaje na jednoduchšie prihlasovanie a vypĺňanie formulárov.",Foreground=Muted,FontSize=13,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,MaxWidth=390,Margin=new Thickness(0,0,0,16)});
                     var autofillProfile=ProfileCard();
-                    var identity=new DockPanel{LastChildFill=true};
-                    var picture=new Border{Width=42,Height=42,CornerRadius=new CornerRadius(21),Background=B("#314238"),Child=WolfMark(28),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0)};DockPanel.SetDock(picture,Dock.Left);identity.Children.Add(picture);
-                    var profileNames=new StackPanel{VerticalAlignment=VerticalAlignment.Center};profileNames.Children.Add(SettingLabel(profileLabel));profileNames.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=12,Margin=new Thickness(0,3,0,0)});identity.Children.Add(profileNames);
-                    autofillProfile.Children.Add(SettingRow(identity,()=>ShowPage("Váš profil"),64));
+                    var autofillIdentity=new DockPanel{LastChildFill=true};
+                    var picture=new Border{Width=42,Height=42,CornerRadius=new CornerRadius(21),Background=B("#314238"),Child=WolfMark(28),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,14,0)};DockPanel.SetDock(picture,Dock.Left);autofillIdentity.Children.Add(picture);
+                    var profileNames=new StackPanel{VerticalAlignment=VerticalAlignment.Center};profileNames.Children.Add(SettingLabel(profileLabel));profileNames.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=12,Margin=new Thickness(0,3,0,0)});autofillIdentity.Children.Add(profileNames);
+                    autofillProfile.Children.Add(SettingRow(autofillIdentity,()=>ShowPage("Váš profil"),64));
                     var sectionLabel=SettingLabel("Automatické vypĺňanie a heslá");sectionLabel.Margin=new Thickness(0,12,0,14);page.Children.Add(sectionLabel);
                     void SummaryItems(StackPanel parent,(string Icon,string Text,Action? Action)[] items){
                         parent.Children.Add(new Border{Height=1,Background=settingsRule,Margin=new Thickness(18,0,18,0)});
