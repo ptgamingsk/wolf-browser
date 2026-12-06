@@ -14,7 +14,7 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,8,4);
+    static readonly Version InstalledVersion=new(1,8,5);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
@@ -31,7 +31,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdate()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.8.4");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.8.5");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -64,7 +64,7 @@ internal sealed partial class Browser
         {
             var release=await FindUpdate();
             if(closing)return;
-            if(release==null){if(manual)MessageBox.Show(this,"Používaš aktuálnu verziu 1.8.4.","WOLF Update");return;}
+            if(release==null){if(manual)MessageBox.Show(this,"Používaš aktuálnu verziu 1.8.5.","WOLF Update");return;}
             if(!manual&&notifiedVersion!=null&&notifiedVersion>=release.Version)return;
             notifiedVersion=release.Version;
             if(manual||MessageBox.Show(this,$"Je dostupná nová verzia WOLF Browser {release.Version}.\nChceš zobraziť aktualizáciu?","WOLF Update",MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes)

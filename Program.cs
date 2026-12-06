@@ -65,7 +65,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.8.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.8.5 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -111,7 +111,7 @@ internal sealed partial class Browser : Window
         var addrGrid=new Grid();addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         site.Text="⌕";site.Foreground=Muted;site.FontSize=17;site.VerticalAlignment=VerticalAlignment.Center;site.Margin=new Thickness(8,0,10,0);addrGrid.Children.Add(site);
         address.Background=Brushes.Transparent;address.Foreground=White;address.CaretBrush=White;address.BorderThickness=new Thickness(0);address.FontSize=14;address.Padding=new Thickness(0);address.VerticalContentAlignment=VerticalAlignment.Center;
-        address.ToolTip="Vyhľadaj alebo zadaj webovú adresu";address.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Go();e.Handled=true;}};
+        address.ToolTip="Vyhľadaj alebo zadaj webovú adresu • Alt+Enter otvorí výsledok v novej karte";address.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Go();e.Handled=true;}};
         address.GotKeyboardFocus+=(_,_)=>addressShell.BorderBrush=Green;address.LostKeyboardFocus+=(_,_)=>addressShell.BorderBrush=B("#343B40");
         Grid.SetColumn(address,1);addrGrid.Children.Add(address);var star=Btn("☆","Pridať záložku (Ctrl+D)",Bookmark,32);Grid.SetColumn(star,2);addrGrid.Children.Add(star);
         addressShell.Child=addrGrid;Grid.SetColumn(addressShell,1);nav.Children.Add(addressShell);
@@ -195,7 +195,9 @@ internal sealed partial class Browser : Window
         if(active!=t)return;active=null;if(tabs.Count==0)_=AddTab();else Select(tabs[Math.Min(i,tabs.Count-1)]);
     }
     static bool Allowed(string? s)=>Uri.TryCreate(s,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http")&&!string.IsNullOrEmpty(u.Host);
-    void Go(){if(active==null)return;string input=address.Text.Trim();if(input.Length==0){Home();return;}string dest=Allowed(input)?input:!input.Any(char.IsWhiteSpace)&&(input.Contains('.')||input.StartsWith("localhost",StringComparison.OrdinalIgnoreCase))&&Allowed("https://"+input)?"https://"+input:SearchUrl(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
+    string ResolveAddress(string input)=>Allowed(input)?input:!input.Any(char.IsWhiteSpace)&&(input.Contains('.')||input.StartsWith("localhost",StringComparison.OrdinalIgnoreCase))&&Allowed("https://"+input)?"https://"+input:SearchUrl(input);
+    void Go(){if(active==null)return;string input=address.Text.Trim();if(input.Length==0){Home();return;}string dest=ResolveAddress(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
+    void OpenAddressInNewTab(){string input=address.Text.Trim();string? dest=input.Length==0?null:ResolveAddress(input);_=AddTab(dest);}
     void Home(){if(active!=null){active.PendingUrl=null;SetHome(active,true);}}
     void RefreshNav(){var c=Core;address.Text=active?.IsHome==false&&Allowed(active.PendingUrl)?active.PendingUrl!:"";site.Text=address.Text.StartsWith("https://",StringComparison.OrdinalIgnoreCase)?"HTTPS":address.Text.StartsWith("http://",StringComparison.OrdinalIgnoreCase)?"HTTP":"⌕";site.FontSize=site.Text.Length>1?10:17;site.ToolTip="Protokol adresy (nie potvrdenie bezpečnosti stránky)";back.IsEnabled=active?.IsHome==false;forward.IsEnabled=c?.CanGoForward==true;reload.IsEnabled=c!=null;}
     T Read<T>(string name,T fallback) where T:class {try{return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder,name)))??fallback;}catch{return fallback;}}
@@ -208,7 +210,7 @@ internal sealed partial class Browser : Window
         var menu=DarkMenu(menuButton);
         void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Klávesové skratky",ShowShortcuts);Item("Nová karta",()=>_=AddTab());Item("Nové okno",()=>OpenWindow(null));Item("Nové súkromné okno",OpenPrivate);Item("Nájsť na stránke (Ctrl+F)",ShowFind);Item("Stíšiť / zapnúť zvuk karty",()=>{if(active!=null)ToggleMute(active);});if(privateMode){Item("Stiahnuté súbory",ShowDownloads);Item("Zavrieť súkromné okno",Close);menu.IsOpen=true;return;}Item("Prispôsobiť domov",ShowHomeSettings);Item("Súkromie a výkon",ShowPrivacySettings);Item("Obnoviť zatvorenú kartu",ReopenTab);Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",ShowDownloads);menu.Items.Add(new Separator());
-        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.8.4 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
+        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.8.5 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
         menu.IsOpen=true;
     }
     Window Dialog(string title,double width,double height)=>new(){Title=title,Owner=this,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink,Foreground=White,FontFamily=FontFamily,ShowInTaskbar=false};

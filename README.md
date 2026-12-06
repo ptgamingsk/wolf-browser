@@ -55,3 +55,6 @@ Prehľad skratiek v menu. Spoločný obslužný kód pre WPF a WebView2 Accelera
 
 ## 1.8.4 – oprava klávesových skratiek a presun medzi oknami
 Odstránené nepodporované WebView2.AcceleratorKeyPressed a použité WPF PreviewKeyDown. Skratky pri zameraní webu vyžadujú test. Prenos karty medzi bežnými oknami rovnakého profilu cez potiahnutie na pás kariet znovu načíta URL v cieľovom okne. Po potvrdení sa pôvodná karta zavrie; posledná karta môže zavrieť zdrojové okno. Súkromné okná sa neprenášajú medzi procesmi. Živý obsah, formuláre a plynulé ťahanie nového okna ako v Chrome sa zatiaľ neprenášajú. Pri viacerých oknách zostáva existujúce obmedzenie ukladania relácie. Praktický test je potrebný.
+
+## 1.8.5 – Alt+Enter
+Pri zameranom adresnom riadku Alt+Enter otvorí zadanú URL alebo vyhľadávanie v novej aktívnej karte, pri prázdnom poli otvorí domovskú kartu. Pôvodná karta zostáva otvorená. Bežný Enter naviguje v aktuálnej karte. Potrebný praktický test na Windows 11.
