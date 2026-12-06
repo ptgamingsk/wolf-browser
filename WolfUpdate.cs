@@ -17,7 +17,7 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,11,10);
+    static readonly Version InstalledVersion=new(1,11,11);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
@@ -56,7 +56,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromFeed()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,ReleaseRoot+".atom");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.11.10");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.11.11");
         using var response=await UpdateHttp.SendAsync(request,HttpCompletionOption.ResponseHeadersRead);
         if(!response.IsSuccessStatusCode)throw new IOException("Kontrola vydaní je dočasne nedostupná. Najnovší inštalátor nájdeš v Poznámkach k vydaniam.");
         using var stream=await response.Content.ReadAsStreamAsync();
@@ -97,7 +97,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromApi()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.11.10");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.11.11");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
         if(response.StatusCode==HttpStatusCode.Forbidden||(int)response.StatusCode==429){
