@@ -1,0 +1,91 @@
+name: WOLF REBORN - Gecko development build
+on:
+  push:
+    branches: [wolf-reborn]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      MOZILLABUILD: C:\mozilla-build
+      MOZBUILD_STATE_PATH: C:\wolf-mozbuild
+      MOZ_TELEMETRY_REPORTING: '0'
+      MOZCONFIG: C:\wolf-gecko\mozconfig
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test WOLF source patch
+        run: python -m unittest discover -s tools -p "test_*.py" -v
+      - name: Check disk and clone pinned upstream
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-PSDrive C | Format-List
+          git init C:\wolf-gecko
+          if ($LASTEXITCODE) { throw 'git init failed' }
+          git -C C:\wolf-gecko remote add origin https://github.com/mozilla-firefox/firefox.git
+          git -C C:\wolf-gecko fetch --depth=50 --filter=blob:none origin bc2fd94327402b85e44e1b47866d88fd420b0b05
+          if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
+          git -C C:\wolf-gecko checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Upstream checkout failed' }
+          $rev = git -C C:\wolf-gecko rev-parse HEAD
+          if ($rev -ne 'bc2fd94327402b85e44e1b47866d88fd420b0b05') { throw 'Revision mismatch' }
+      - name: Install MozillaBuild on disposable runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP MozillaBuildSetup.exe
+          Invoke-WebRequest 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe' -OutFile $installer
+          $p = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path C:\mozilla-build\start-shell.bat)) { throw 'MozillaBuild installation failed' }
+          'C:\mozilla-build\bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Bootstrap upstream build tooling
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item mozconfig C:\wolf-gecko\mozconfig
+          Push-Location C:\wolf-gecko
+          try {
+            python mach --no-interactive bootstrap --application-choice browser_artifact_mode --no-system-changes --no-agentic-tools
+            if ($LASTEXITCODE) { throw 'Mozilla bootstrap failed' }
+          } finally { Pop-Location }
+      - name: Apply WOLF branding
+        run: python tools/apply_brand.py C:\wolf-gecko branding/wolf.ico
+      - name: Build native Gecko frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location C:\wolf-gecko
+          try {
+            python mach --no-interactive build
+            if ($LASTEXITCODE) { throw 'Gecko artifact build failed' }
+            python mach --no-interactive package
+            if ($LASTEXITCODE) { throw 'Gecko packaging failed' }
+          } finally { Pop-Location }
+      - name: Check native executable and launch headless
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = 'C:\wolf-gecko\obj-wolf\dist\firefox'
+          $exe = Join-Path $dist 'firefox.exe'
+          if (!(Test-Path $exe)) { throw 'Packaged native executable missing' }
+          $profile = Join-Path $env:RUNNER_TEMP 'wolf-test-profile'
+          New-Item -ItemType Directory -Force $profile | Out-Null
+          $shot = Join-Path $env:RUNNER_TEMP 'wolf-test.png'
+          $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Headless smoke test timed out' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Headless smoke test failed' }
+          Copy-Item tools/launch-test.cmd $dist
+          Copy-Item README.md $dist\WOLF-README.md
+      - name: Upload experimental browser only after smoke test
+        uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-REBORN-Gecko-Windows-experimental
+          path: C:\wolf-gecko\obj-wolf\dist\firefox
+          if-no-files-found: error
+          retention-days: 2

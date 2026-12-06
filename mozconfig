@@ -1,0 +1,4 @@
+# Experimental Firefox frontend build, not a production distribution.
+ac_add_options --enable-artifact-builds
+ac_add_options --with-branding=browser/branding/unofficial
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-wolf
