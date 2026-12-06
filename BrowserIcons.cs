@@ -7,6 +7,13 @@ internal sealed partial class Browser
     static FrameworkElement MenuIcon(string name,Brush? color=null,double size=18)
     {
         string path=name switch{
+            "back"=>"M15,4 L7,12 L15,20 M7,12 H22",
+            "forward"=>"M9,4 L17,12 L9,20 M2,12 H17",
+            "reload"=>"M20,9 A8,8 0 1 0 20,16 M20,3 V9 H14",
+            "home"=>"M2,11 L12,3 L22,11 M5,10 V21 H10 V15 H14 V21 H19 V10",
+            "chevron"=>"M5,9 L12,16 L19,9",
+            "plus"=>"M12,4 V20 M4,12 H20",
+            "menu"=>"M12,4 H12.1 M12,12 H12.1 M12,20 H12.1",
             "tab"=>"M3,5 H21 V19 H3 Z M3,9 H21 M12,11 V17 M9,14 H15",
             "window"=>"M3,4 H21 V20 H3 Z M3,8 H21 M12,11 V17 M9,14 H15",
             "private"=>"M3,11 H21 M6,11 L8,4 H16 L18,11 M4,15 H10 V19 H4 Z M14,15 H20 V19 H14 Z M10,16 H14",
@@ -42,6 +49,7 @@ internal sealed partial class Browser
         canvas.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(path),Stroke=color??Green,StrokeThickness=1.65,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round});
         return new Viewbox{Width=size,Height=size,Child=canvas,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
     }
+    Button ToolbarIcon(string icon,string tooltip,Action action,double width=36){var b=Btn("",tooltip,action,width);b.Content=MenuIcon(icon,White,18);return b;}
     static string SettingsIcon(string section)=>section switch{
         "Ty a WOLF"=>"user","Heslá a automatické vypĺňanie"=>"key","Súkromie a zabezpečenie"=>"shield","Výkon"=>"speed","Vzhľad"=>"palette","Vyhľadávač"=>"search","Predvolený prehliadač"=>"globe","Pri spustení"=>"power","Jazyk"=>"language","Stiahnuté súbory"=>"download","Systém"=>"monitor","Obnoviť nastavenia"=>"reset","Rozšírenia"=>"puzzle","Klávesové skratky"=>"keyboard","O prehliadači"=>"info",_=>"settings"};
 }

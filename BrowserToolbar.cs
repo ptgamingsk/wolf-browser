@@ -13,7 +13,7 @@ internal sealed partial class Browser
     {
         if(bookmarkStar==null)return;
         bool saved=!privateMode&&active?.IsHome==false&&bookmarks.Any(x=>x.Url==active.PendingUrl);
-        bookmarkStar.Content=saved?"★":"☆";bookmarkStar.Foreground=saved?Green:White;
+        bookmarkStar.Content=MenuIcon("star",saved?Green:White,18);bookmarkStar.Foreground=saved?Green:White;
         bookmarkStar.ToolTip=saved?"Stránka je uložená v záložkách":"Pridať záložku (Ctrl+D)";
     }
     void ShowTabSearch()

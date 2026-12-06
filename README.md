@@ -82,3 +82,6 @@ Vlastný tmavý template tlačidiel nastavení odstraňuje svetlomodrý systémo
 
 ## 1.9.7 – Animované hlavné menu a ikony
 Vektorové ikony v menu a bočnej navigácii nastavení, tri rýchle tlačidlá, zoskupené nástroje, zoom a rozbaľovacie podmenu. Fade a hover animácie rešpektujú nastavenia Windows. Google Lens, preklad a skupiny kariet zatiaľ nie sú implementované. Praktické testy zostávajú potrebné.
+
+## 1.9.8 – Ikony hornej lišty a webov
+Vektorové navigačné ikony, načítanie faviconu WebView2 aj po dokončení navigácie, krátke opakovanie, pamäťová cache a neutrálna ikona webu pri nedostupnom favicone. Vlčie logo zostáva pre značku a interné stránky. Bez externých služieb faviconov. Praktický test potrebný.

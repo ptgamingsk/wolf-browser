@@ -99,7 +99,8 @@ internal sealed partial class Browser
     void SetHome(Tab t,bool value)
     {
         RemoveSettings(t);t.IsHome=value;
-        if(value){t.Title.Text="Nová karta";t.Header.ToolTip="Nová karta";t.Favicon.Visibility=Visibility.Collapsed;t.DefaultIcon.Visibility=Visibility.Visible;}
+        if(!value&&Allowed(t.PendingUrl))PrepareSiteIcon(t,t.PendingUrl!);
+        if(value){t.IconOrigin=null;t.Favicon.Source=null;t.DefaultIcon.Child=WolfMark(16);t.Title.Text="Nová karta";t.Header.ToolTip="Nová karta";t.Favicon.Visibility=Visibility.Collapsed;t.DefaultIcon.Visibility=Visibility.Visible;}
         RefreshTabVisibility();
         if(t==active){if(value)Title="Nová karta | "+profileLabel+" | WOLF Browser";RefreshNav();}
     }
@@ -113,15 +114,44 @@ internal sealed partial class Browser
         if(active==null||active.IsHome)return;
         if(Core?.CanGoBack==true){Core.GoBack();}else Home();
     }
+    readonly Dictionary<string,ImageSource> faviconCache=new(StringComparer.OrdinalIgnoreCase);
+    void PrepareSiteIcon(Tab t,string dest)
+    {
+        if(!Uri.TryCreate(dest,UriKind.Absolute,out var uri))return;
+        string origin=uri.GetLeftPart(UriPartial.Authority);
+        if(t.IconOrigin==origin&&t.Favicon.Source!=null)return;
+        t.IconOrigin=origin;t.Favicon.Source=null;t.Favicon.Visibility=Visibility.Collapsed;
+        t.DefaultIcon.Child=MenuIcon("globe",Muted,16);t.DefaultIcon.Visibility=Visibility.Visible;
+        if(faviconCache.TryGetValue(origin,out var image)){t.Favicon.Source=image;t.Favicon.Visibility=Visibility.Visible;t.DefaultIcon.Visibility=Visibility.Collapsed;}
+    }
+    async Task RefreshFaviconAfterLoad(Tab t)
+    {
+        string? url=t.PendingUrl;
+        foreach(int delay in new[]{0,350,1200})
+        {
+            if(delay>0)await Task.Delay(delay);
+            if(t.Closed||t.IsHome||t.PendingUrl!=url)return;
+            await RefreshFavicon(t);
+            if(t.Favicon.Source!=null)return;
+        }
+    }
     async Task RefreshFavicon(Tab t)
     {
-        if(t.Closed||t.IsHome)return;
+        if(t.Closed||t.IsHome||!t.Initialized||!Allowed(t.PendingUrl))return;
+        string? url=t.PendingUrl;
+        PrepareSiteIcon(t,url!);
         try{
             using var stream=await t.Web.CoreWebView2.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
-            if(t.Closed||t.IsHome)return;
-            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=32;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();
+            if(t.Closed||t.IsHome||t.PendingUrl!=url||stream==null)return;
+            if(stream.CanSeek)stream.Position=0;
+            using var data=new System.IO.MemoryStream();await stream.CopyToAsync(data);
+            if(data.Length==0||data.Length>1024*1024||t.Closed||t.IsHome||t.PendingUrl!=url)return;
+            data.Position=0;
+            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=32;bitmap.StreamSource=data;bitmap.EndInit();bitmap.Freeze();
+            if(t.Closed||t.IsHome||t.PendingUrl!=url)return;
             t.Favicon.Source=bitmap;t.Favicon.Visibility=Visibility.Visible;t.DefaultIcon.Visibility=Visibility.Collapsed;
-        }catch{if(!t.Closed){t.Favicon.Visibility=Visibility.Collapsed;t.DefaultIcon.Visibility=Visibility.Visible;}}
+            if(t.IconOrigin!=null){if(faviconCache.Count>=256)faviconCache.Clear();faviconCache[t.IconOrigin]=bitmap;}
+        }catch{/* Keep the current cached icon or the neutral website icon; a transient empty favicon is normal. */}
     }
     Grid BuildHome(Tab t)
     {
@@ -143,7 +173,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.9.7  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.9.8  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}
