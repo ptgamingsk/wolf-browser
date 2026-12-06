@@ -36,7 +36,7 @@ internal sealed partial class Browser
         {
             string key=Path.GetFileName(path);
             if(key!="Default"&&!key.StartsWith("Profile ",StringComparison.OrdinalIgnoreCase))continue;
-            if(!File.Exists(Path.Combine(path,"Bookmarks"))&&!File.Exists(Path.Combine(path,"History")))continue;
+            if(!File.Exists(Path.Combine(path,"Bookmarks"))&&!File.Exists(Path.Combine(path,"Account Bookmarks"))&&!File.Exists(Path.Combine(path,"History")))continue;
             profiles.Add(new ChromeProfile(names.TryGetValue(key,out var title)?title+" ("+key+")":key,path));
         }
         return profiles;
@@ -48,7 +48,8 @@ internal sealed partial class Browser
     }
     static List<SavedPage> ReadChromeBookmarks(string path)
     {
-        using var doc=JsonDocument.Parse(File.ReadAllText(path));
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        using var doc=JsonDocument.Parse(stream,new JsonDocumentOptions{MaxDepth=256});
         var list=new List<SavedPage>();
         void Visit(JsonElement el)
         {
@@ -71,10 +72,10 @@ internal sealed partial class Browser
     static List<SavedPage> ReadChromeHistory(string path)
     {
         if(!File.Exists(path))throw new FileNotFoundException("Databáza histórie neexistuje.");
-        var cs=new SqliteConnectionStringBuilder{DataSource=path,Mode=SqliteOpenMode.ReadOnly,Pooling=false,DefaultTimeout=2};
+        var cs=new SqliteConnectionStringBuilder{DataSource=path,Mode=SqliteOpenMode.ReadOnly,Pooling=false,DefaultTimeout=8};
         using var conn=new SqliteConnection(cs.ToString());conn.Open();
         using var cmd=conn.CreateCommand();
-        cmd.CommandText="SELECT urls.url, urls.title, visits.visit_time FROM visits JOIN urls ON urls.id=visits.url WHERE urls.hidden=0 ORDER BY visits.visit_time DESC LIMIT 2000";
+        cmd.CommandText="SELECT urls.url, urls.title, visits.visit_time FROM visits JOIN urls ON urls.id=visits.url WHERE (urls.url LIKE 'https://%' OR urls.url LIKE 'http://%') ORDER BY visits.visit_time DESC LIMIT 2000";
         using var rows=cmd.ExecuteReader();
         var result=new List<SavedPage>();
         while(rows.Read())
@@ -87,8 +88,18 @@ internal sealed partial class Browser
     static ImportResult ReadChrome(ChromeProfile profile,bool takeBookmarks,bool takeHistory)
     {
         var result=new ImportResult(new(),new(),new());
-        if(takeBookmarks)try{result.Bookmarks.AddRange(ReadChromeBookmarks(Path.Combine(profile.Directory,"Bookmarks")));}catch(Exception){result.Errors.Add("Záložky sa nepodarilo načítať. Skontroluj profil a ukonči Chrome.");}
-        if(takeHistory)try{result.History.AddRange(ReadChromeHistory(Path.Combine(profile.Directory,"History")));}catch(Exception){result.Errors.Add("Históriu sa nepodarilo načítať. Úplne ukonči Chrome vrátane procesov na pozadí a zopakuj import.");}
+        if(takeBookmarks)
+        {
+            bool found=false;
+            foreach(string name in new[]{"Bookmarks","Account Bookmarks"})
+            {
+                string path=Path.Combine(profile.Directory,name);if(!File.Exists(path))continue;found=true;
+                try{result.Bookmarks.AddRange(ReadChromeBookmarks(path));}
+                catch(Exception ex){result.Errors.Add(name+": "+ex.GetType().Name+" – "+ex.Message);}
+            }
+            if(!found)result.Errors.Add("V tomto profile nie je lokálny súbor záložiek. Použi export HTML z Chrome.");
+        }
+        if(takeHistory)try{result.History.AddRange(ReadChromeHistory(Path.Combine(profile.Directory,"History")));}catch(Exception ex){result.Errors.Add("História: "+ex.GetType().Name+" – "+ex.Message+"\nÚplne ukonči Chrome vrátane procesov na pozadí a zopakuj import.");}
         return result;
     }
     bool WriteImported(string name,List<SavedPage> target,List<SavedPage> merged)
@@ -111,7 +122,7 @@ internal sealed partial class Browser
         var head=Text("Prechod z Google Chrome",25);head.Foreground=Green;head.FontWeight=FontWeights.SemiBold;stack.Children.Add(head);
         stack.Children.Add(Text("Import je jednorazový a lokálny. Neodosiela údaje na internet a nemení záložky ani históriu v Chrome. Najprv úplne ukonči Chrome."));
         stack.Children.Add(Text("Profil Chrome"));
-        var profiles=new ComboBox{Height=34,Margin=new Thickness(0,0,0,14)};
+        var profiles=new ComboBox{Height=34,Margin=new Thickness(0,0,0,14),ToolTip="Vyber profil, z ktorého chceš preniesť údaje"};
         try{foreach(var p in FindChromeProfiles())profiles.Items.Add(p);}catch{ }
         if(profiles.Items.Count>0)profiles.SelectedIndex=0;
         stack.Children.Add(profiles);
@@ -133,7 +144,7 @@ internal sealed partial class Browser
                 if(h&&result.History.Count>0){var seen=history.Select(x=>(x.Url,x.Time.UtcTicks)).ToHashSet();var add=result.History.Where(x=>seen.Add((x.Url,x.Time.UtcTicks))).ToList();var merged=history.Concat(add).OrderByDescending(x=>x.Time).Take(2000).ToList();var newKeys=add.Select(x=>(x.Url,x.Time.UtcTicks)).ToHashSet();if(WriteImported("history.json",history,merged))addedH=merged.Count(x=>newKeys.Contains((x.Url,x.Time.UtcTicks)));else result.Errors.Add("Uloženie histórie WOLF Browsera zlyhalo.");}
                 message.Text=$"Nové uložené záložky: {addedB}\nNové uložené záznamy histórie: {addedH}"+(result.Errors.Count>0?"\n"+string.Join("\n",result.Errors):"\nImport dokončený.");
             }
-            catch{message.Text="Import sa nepodarilo dokončiť.";}
+            catch(Exception ex){message.Text="Import sa nepodarilo dokončiť: "+ex.Message;}
             finally{go.IsEnabled=true;profiles.IsEnabled=true;marks.IsEnabled=true;hist.IsEnabled=true;}
         };
         var html=Btn("Importovať záložky z HTML","Vyber HTML export záložiek z Chrome",()=>ImportBookmarkHtml(d,message),250);html.FontSize=14;html.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(html);
