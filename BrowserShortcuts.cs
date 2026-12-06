@@ -48,6 +48,7 @@ internal sealed partial class Browser
         if(mods==(ModifierKeys.Control|ModifierKeys.Shift))
         {
             return key switch{
+                Key.A=>ShowTabSearch,
                 Key.T=>ReopenTab,
                 Key.N=>OpenPrivate,
                 Key.W=>Close,
@@ -120,7 +121,7 @@ internal sealed partial class Browser
         var heading=Detail("Klávesové skratky",24);heading.Foreground=Green;s.Children.Add(heading);
         s.Children.Add(Detail("Najpoužívanejšie skratky v štýle Google Chrome. Niektoré weby a rozloženia klávesnice môžu vyžadovať odlišné ovládanie.",13));
         foreach(var group in new[]{
-            ("Karty a okná",new[]{("Ctrl+T","Nová karta"),("Ctrl+W / Ctrl+F4","Zavrieť kartu"),("Ctrl+Shift+T","Obnoviť zatvorenú kartu"),("Ctrl+Tab / Ctrl+Shift+Tab","Nasledujúca / predchádzajúca karta"),("Ctrl+1 až 8 / Ctrl+9","Vybrať kartu / posledná karta"),("Ctrl+PgUp / PgDn","Predchádzajúca / nasledujúca karta"),("Ctrl+N","Nové okno"),("Ctrl+Shift+N","Súkromné okno"),("Ctrl+Shift+W","Zavrieť okno")}),
+            ("Karty a okná",new[]{("Ctrl+T","Nová karta"),("Ctrl+W / Ctrl+F4","Zavrieť kartu"),("Ctrl+Shift+T","Obnoviť zatvorenú kartu"),("Ctrl+Shift+A","Vyhľadať otvorené karty"),("Ctrl+Tab / Ctrl+Shift+Tab","Nasledujúca / predchádzajúca karta"),("Ctrl+1 až 8 / Ctrl+9","Vybrať kartu / posledná karta"),("Ctrl+PgUp / PgDn","Predchádzajúca / nasledujúca karta"),("Ctrl+N","Nové okno"),("Ctrl+Shift+N","Súkromné okno"),("Ctrl+Shift+W","Zavrieť okno")}),
             ("Navigácia",new[]{("Ctrl+L / Alt+D / F6","Adresný riadok"),("Alt+← / Alt+→","Späť / vpred"),("Alt+Home","Domov"),("Alt+Enter","Otvoriť adresu alebo vyhľadávanie v novej karte"),("F5 / Ctrl+R","Obnoviť stránku"),("Ctrl+Shift+R / Shift+F5","Obnoviť bez cache"),("Ctrl+F","Nájsť text")}),
             ("Nástroje",new[]{("Ctrl+D","Pridať záložku"),("Ctrl+Shift+B","Zobraziť / skryť lištu záložiek"),("Ctrl+Shift+O","Správca záložiek"),("Ctrl+H","História"),("Ctrl+J","Sťahovania"),("Ctrl+Shift+Del","Súkromie a výkon"),("Ctrl++ / Ctrl+- / Ctrl+0","Priblíženie / oddialenie / 100 %"),("F11 / Esc","Režim celej obrazovky / ukončenie")})
         }){

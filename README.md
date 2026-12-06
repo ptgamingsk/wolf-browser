@@ -64,3 +64,6 @@ Nové okno nastavení s bočnou navigáciou, vyhľadávaním názvov sekcií, ka
 
 ## 1.9.1 – Presun kariet bez otázok
 Pri úspešnom vložení karty do druhého bežného okna rovnakého profilu sa pôvodná karta zavrie automaticky. Pri vytiahnutí karty do nového okna sa pôvodná zavrie po úspešnom spustení procesu. Pri zrušenom presune zostáva. Oba presuny sú bez potvrdzovacieho dialógu. Presun zatiaľ znovu načíta URL a môže stratiť rozpracovaný formulár či stav prehrávania; nie je to živý presun WebView2 ako v Chrome. Praktické testy zostávajú potrebné.
+
+## 1.9.2 – Horná lišta
+Vyhľadávanie otvorených kariet aktuálneho okna cez šípku alebo Ctrl+Shift+A, tlačidlo rozšírení, zelená hviezdička pre uloženú záložku, všetky záložky vpravo a stredné tlačidlo myši na záložke otvorí kartu na pozadí. Bez importu ikon zo vzdialených služieb. Praktický test rozloženia, popupu a skratiek je potrebný.

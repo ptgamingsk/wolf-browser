@@ -38,13 +38,20 @@ internal sealed partial class Browser
     }
     void RefreshBookmarksBar()
     {
-        bookmarkBar.Visibility=!privateMode&&preferences.BookmarksBar?Visibility.Visible:Visibility.Collapsed;
+        bookmarkBar.Visibility=!privateMode&&preferences.BookmarksBar&&!fullScreen?Visibility.Visible:Visibility.Collapsed;
+        bookmarkBar.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
+        var layout=new DockPanel{LastChildFill=true};
+        var all=Btn("▰ Všetky záložky","Otvoriť všetky záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"),145);all.FontSize=12;DockPanel.SetDock(all,Dock.Right);layout.Children.Add(all);
         var panel=new StackPanel{Orientation=Orientation.Horizontal};
         foreach(var page in bookmarks.Take(30).Where(x=>Allowed(x.Url))){
             string title=string.IsNullOrWhiteSpace(page.Title)?page.Url:page.Title;
-            var button=Btn(title.Length>24?title[..23]+"…":title,page.Url,()=>{if(active!=null)NavigateTab(active,page.Url);},Math.Clamp(title.Length*7+22,75,195));button.FontSize=12;panel.Children.Add(button);
+            var button=Btn("☆ "+(title.Length>24?title[..23]+"…":title),page.Url,()=>{if(active!=null)NavigateTab(active,page.Url);},Math.Clamp(title.Length*7+36,80,210));button.FontSize=12;
+            button.PreviewMouseDown+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle){_=AddTab(page.Url,foreground:false);e.Handled=true;}};
+            panel.Children.Add(button);
         }
-        var all=Btn("★ Všetky záložky","Otvoriť všetky záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"),130);all.FontSize=12;panel.Children.Add(all);bookmarkBar.Content=panel;
+        var sc=new ScrollViewer{Content=panel,HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        sc.PreviewMouseWheel+=(_,e)=>{sc.ScrollToHorizontalOffset(sc.HorizontalOffset-e.Delta);e.Handled=true;};
+        layout.Children.Add(sc);bookmarkBar.Content=layout;RefreshBookmarkStar();
     }
     void ApplyPrivacy(CoreWebView2 c)
     {
