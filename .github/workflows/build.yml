@@ -1,0 +1,22 @@
+name: WOLF Browser - Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Windows x64
+        run: dotnet publish WolfBrowser.csproj -c Release -r win-x64 --self-contained true -o publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-Browser-1.0.0-Windows-x64
+          path: publish/
+          if-no-files-found: error
