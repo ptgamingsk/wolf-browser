@@ -1,12 +1,12 @@
-# WOLF Browser 1.2.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.3.0 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.2.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.3.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
-Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač sa zatiaľ neregistruje.
+Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
 
 ## Rozhranie (od 1.1.0)
 - Tmavá WPF titulná lišta a zaoblené karty, zatváranie jednotlivých kariet, prehľadnejšia navigácia.
@@ -18,3 +18,6 @@ Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča 
 
 ## Obmedzenia
 Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická aktualizácia aplikácie, inštalátor ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
+
+## 1.3.0
+Menu obsahuje nastavenia ukladania nových hesiel a automatického vypĺňania cez WebView2, správu kompatibilných lokálnych rozbalených rozšírení (iba dôveryhodné zdroje, bez automatického kopírovania rozšírení Chrome), a dobrovoľnú registráciu HTTP/HTTPS v aktuálnom používateľskom účte Windows. Existujúci profil WebView2 sa zachová. Priamy import hesiel, cookies a Google Sync nie je implementovaný; samostatné používateľské profily WOLF zatiaľ nie sú implementované. Kompatibilitu rozšírení a registráciu treba overiť na Windows.
