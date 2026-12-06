@@ -65,7 +65,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.8.5 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.9.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -210,19 +210,10 @@ internal sealed partial class Browser : Window
         var menu=DarkMenu(menuButton);
         void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Klávesové skratky",ShowShortcuts);Item("Nová karta",()=>_=AddTab());Item("Nové okno",()=>OpenWindow(null));Item("Nové súkromné okno",OpenPrivate);Item("Nájsť na stránke (Ctrl+F)",ShowFind);Item("Stíšiť / zapnúť zvuk karty",()=>{if(active!=null)ToggleMute(active);});if(privateMode){Item("Stiahnuté súbory",ShowDownloads);Item("Zavrieť súkromné okno",Close);menu.IsOpen=true;return;}Item("Prispôsobiť domov",ShowHomeSettings);Item("Súkromie a výkon",ShowPrivacySettings);Item("Obnoviť zatvorenú kartu",ReopenTab);Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",ShowDownloads);menu.Items.Add(new Separator());
-        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.8.5 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
+        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>ShowSettingsSection("O prehliadači"));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>ShowSettingsSection("O prehliadači"));
         menu.IsOpen=true;
     }
     Window Dialog(string title,double width,double height)=>new(){Title=title,Owner=this,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink,Foreground=White,FontFamily=FontFamily,ShowInTaskbar=false};
-    void ShowSettings()
-    {
-        var d=Dialog("Nastavenia | WOLF Browser",570,480);var stack=new StackPanel{Margin=new Thickness(25)};d.Content=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        stack.Children.Add(new TextBlock{Text="Súkromie a prehliadanie",FontSize=24,FontWeight=FontWeights.SemiBold,Foreground=Green,Margin=new Thickness(0,0,0,18)});
-        var check=new CheckBox{Content="Blokovať vybrané reklamné domény",IsChecked=preferences.BlockAds,Foreground=White,FontSize=15,Margin=new Thickness(0,0,0,8)};
-        check.Click+=(_,_)=>{if(check.IsChecked!=preferences.BlockAds)ToggleAds();};stack.Children.Add(check);var restore=new CheckBox{Content="Obnoviť otvorené karty po spustení",Foreground=White,IsChecked=preferences.RestoreTabs,Margin=new Thickness(0,0,0,8)};restore.Click+=(_,_)=>{preferences=preferences with{RestoreTabs=restore.IsChecked==true};Save("settings.json",preferences);if(!preferences.RestoreTabs)try{File.Delete(Path.Combine(folder,"session.json"));}catch{}};stack.Children.Add(restore);
-        stack.Children.Add(new TextBlock{Text="Experimentálny filter. Neblokuje všetky reklamy (napr. videoreklamy). Ak stránka nefunguje, vypni ho.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,22)});
-        var clear=Btn("Vymazať históriu","Vymaže vlastný zoznam histórie, nie cookies ani cache",()=>{if(MessageBox.Show(d,"Vymazať vlastný zoznam navštívených stránok? Cookies a cache zostanú.","História",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Clear();Save("history.json",history);}},210);clear.FontSize=14;clear.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(clear);var import=Btn("Import z Google Chrome","Preniesť záložky a históriu",()=>{d.Close();ShowChromeImport();},230);import.FontSize=14;import.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(import);stack.Children.Add(ActionButton("Heslá a automatické vypĺňanie",()=>{d.Close();ShowPasswordSettings();}));stack.Children.Add(ActionButton("Rozšírenia",()=>{d.Close();_=ShowExtensions();}));d.ShowDialog();
-    }
     void ShowPages(List<SavedPage> pages,string title,string file)
     {
         var d=Dialog(title,780,480);var root=new DockPanel{Margin=new Thickness(18)};d.Content=root;var bar=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(bar,Dock.Bottom);root.Children.Add(bar);

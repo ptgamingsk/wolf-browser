@@ -58,3 +58,6 @@ Odstránené nepodporované WebView2.AcceleratorKeyPressed a použité WPF Previ
 
 ## 1.8.5 – Alt+Enter
 Pri zameranom adresnom riadku Alt+Enter otvorí zadanú URL alebo vyhľadávanie v novej aktívnej karte, pri prázdnom poli otvorí domovskú kartu. Pôvodná karta zostáva otvorená. Bežný Enter naviguje v aktuálnej karte. Potrebný praktický test na Windows 11.
+
+## 1.9.0 – Nastavenia a aktualizácie
+Nové okno nastavení s bočnou navigáciou, vyhľadávaním názvov sekcií, kartami a existujúcimi nástrojmi. Niektoré nástroje sa otvárajú v samostatných dialógoch. WOLF automaticky kontroluje vydania a sťahuje overený EXE na pozadí do jedinečného priečinka, bez automatického spúšťania. V sekcii O prehliadači ukazuje stav a ponúkne reštart po potvrdení. Bez digitálneho podpisu nie je možné sľubovať rovnakú dôveryhodnosť ako Chrome. Aktualizácia vyžaduje zatvorenie ostatných procesov. Praktický test je potrebný.
