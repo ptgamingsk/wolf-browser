@@ -16,7 +16,39 @@ internal sealed partial class Browser
     {
         return !privateMode&&!closing&&!tab.Closed&&active==tab&&tab.Initialized&&!tab.IsHome&&tab.SettingsPanel==null&&tab.LoginPageReady&&tab.LoginNavigationEpoch==epoch&&tab.PendingUrl==url&&tab.Web.CoreWebView2.Source==url;
     }
+    bool vaultFillDialogOpen;
+    async Task OfferVaultAccountsOnLogin(Tab tab)
+    {
+        if(privateMode||closing||!preferences.OfferVaultAccounts||vaultFillDialogOpen||!IsActive||active!=tab||tab.Closed||!tab.Initialized||tab.IsHome||tab.SettingsPanel!=null||!tab.LoginPageReady)return;
+        long epoch=tab.LoginNavigationEpoch;
+        if(tab.VaultOfferEpoch==epoch)return;
+        tab.VaultOfferEpoch=epoch;
+        try{
+            string url=tab.Web.CoreWebView2.Source;
+            string? origin=VaultHttpsOrigin(url);
+            if(origin==null||!VaultFillStillOnPage(tab,url,epoch)||!ReadVault().Any(e=>VaultHttpsOrigin(e.Site)==origin))return;
+            // Detection reads only form structure; never retrieves input values or sends credentials.
+            string probe=await tab.Web.CoreWebView2.ExecuteScriptAsync("""
+                (()=>{if(window.top!==window)return false;
+                const visible=e=>!e.disabled&&!e.readOnly&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible';
+                const ps=[...document.querySelectorAll('input[type="password"]')].filter(visible);
+                if(ps.length!==1)return false;
+                const p=ps[0],f=p.form;
+                if(!f||p.autocomplete==='new-password'||new URL(f.action||location.href,location.href).origin!==location.origin)return false;
+                const fields=[...f.elements].filter(e=>e instanceof HTMLInputElement&&e!==p&&visible(e)&&['text','email','tel'].includes(e.type)&&Boolean(e.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING));
+                const explicit=fields.filter(e=>e.autocomplete.split(' ').includes('username'));
+                return explicit.length===1||(explicit.length===0&&fields.length===1);})()
+                """);
+            if(probe=="true"&&preferences.OfferVaultAccounts&&IsActive&&!vaultFillDialogOpen&&VaultFillStillOnPage(tab,url,epoch))ShowVaultFill();
+        }catch{/* No automatic offer on unsupported pages. */}
+    }
     async void ShowVaultFill()
+    {
+        if(vaultFillDialogOpen)return;
+        vaultFillDialogOpen=true;
+        try{await ShowVaultFillCore();}finally{vaultFillDialogOpen=false;}
+    }
+    async Task ShowVaultFillCore()
     {
         if(privateMode||closing)return;
         var tab=active;

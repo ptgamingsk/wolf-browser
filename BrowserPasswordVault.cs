@@ -169,7 +169,9 @@ internal sealed partial class Browser
                 })));card.Children.Add(result);
             }else{
                 var card=new StackPanel();page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(9),ClipToBounds=true,Child=card,Margin=new Thickness(0,0,0,12)});
-                Option(card,"Ponúkať ukladanie hesiel","Používa vstavané ukladanie WebView2. Tieto záznamy sa nezobrazujú v lokálnom trezore.",preferences.SavePasswords,v=>preferences=preferences with{SavePasswords=v});
+                Option(card,"Ponúkať ukladanie hesiel","WebView2 ponúka uloženie alebo aktualizáciu hesla na podporovaných stránkach. Tieto heslá sa nezobrazujú v lokálnom trezore WOLF.",preferences.SavePasswords,v=>preferences=preferences with{SavePasswords=v});
+                Option(card,"Automaticky ponúkať uložené účty WOLF (beta)","Pri rozpoznanom prihlasovacom formulári na zodpovedajúcej HTTPS adrese ponúkne výber účtu. Údaje sa vyplnia až po výbere; prihlásenie potvrdíš ručne.",preferences.OfferVaultAccounts,v=>preferences=preferences with{OfferVaultAccounts=v});
+                CompactRow(card,"Prihlasovať sa automaticky","Samostatné automatické prihlásenie bez potvrdenia nie je v súčasnom jadre WOLF podporované.",null);
                 Option(card,"Automaticky vypĺňať bežné údaje formulárov","Nastavenie WebView2. Heslá z trezora vyplníš ručne ikonou kľúča pri adresnom riadku.",preferences.Autofill,v=>preferences=preferences with{Autofill=v});
                 CompactRow(card,"Šifrovanie v zariadení","Trezor používa Windows DPAPI. Iné programy rovnakého používateľa môžu mať prístup. Bez nezávislého bezpečnostného auditu.",MenuIcon("shield",Muted,18));
                 ActionLine(card,"Šifrovaný prenos hesiel","Voliteľný export a import lokálneho trezora cez WOLF Sync.","WOLF Sync",ShowWolfSync);

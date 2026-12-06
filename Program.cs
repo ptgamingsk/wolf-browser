@@ -24,7 +24,7 @@ internal static class Program
     }
 }
 internal sealed record SavedPage(string Title, string Url, DateTimeOffset Time);
-internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true, bool BookmarksBar = true, bool MemorySaver = false, bool StrictTracking = false, bool RecordHistory = true, string HomeSearch = "Google", string? HomeShortcuts = null, bool EnergySaver = false);
+internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true, bool BookmarksBar = true, bool MemorySaver = false, bool StrictTracking = false, bool RecordHistory = true, string HomeSearch = "Google", string? HomeShortcuts = null, bool EnergySaver = false, bool OfferVaultAccounts = false);
 internal sealed partial class Browser : Window
 {
     static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
@@ -53,6 +53,7 @@ internal sealed partial class Browser : Window
         public bool Closed, Initialized, Pinned, IsHome=true;
         public bool LoginPageReady;
         public long LoginNavigationEpoch;
+        public long VaultOfferEpoch=-1;
         public string? PendingUrl;
         public string? TranslateOriginal, TranslateOriginalLanguage, TranslateResultLanguage;
         public DateTime LastSelected=DateTime.UtcNow;
@@ -73,7 +74,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.11.13 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.14 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -193,7 +194,7 @@ internal sealed partial class Browser : Window
             core.ContainsFullScreenElementChanged+=(_,_)=>{if(!t.Closed&&active==t)SetVideoFullScreen(t,core.ContainsFullScreenElement);};
             core.DocumentTitleChanged+=(_,_)=>{if(!t.Closed&&!t.IsHome){t.Title.Text=string.IsNullOrWhiteSpace(core.DocumentTitle)?"Nová karta":core.DocumentTitle;t.Header.ToolTip=t.Title.Text;if(active==t)Title=t.Title.Text+" | "+profileLabel+" | WOLF Browser";}};
             core.SourceChanged+=(_,_)=>{if(Allowed(core.Source))t.PendingUrl=core.Source;if(active==t)RefreshNav();};core.HistoryChanged+=(_,_)=>{if(active==t)RefreshNav();};
-            core.NavigationCompleted+=(_,e)=>{if(t.Closed)return;t.LoginPageReady=e.IsSuccess;if(e.IsSuccess)_=RefreshFaviconAfterLoad(t);if(active==t){RefreshNav();if(!e.IsSuccess)Title="WOLF Browser | "+e.WebErrorStatus;}if(!privateMode&&preferences.RecordHistory&&e.IsSuccess&&Allowed(core.Source)){history.Insert(0,new SavedPage(core.DocumentTitle,core.Source,DateTimeOffset.Now));if(history.Count>2000)history.RemoveRange(2000,history.Count-2000);Save("history.json",history);}};
+            core.NavigationCompleted+=(_,e)=>{if(t.Closed)return;t.LoginPageReady=e.IsSuccess;if(e.IsSuccess){_=RefreshFaviconAfterLoad(t);if(!privateMode&&preferences.OfferVaultAccounts)_=OfferVaultAccountsOnLogin(t);}if(active==t){RefreshNav();if(!e.IsSuccess)Title="WOLF Browser | "+e.WebErrorStatus;}if(!privateMode&&preferences.RecordHistory&&e.IsSuccess&&Allowed(core.Source)){history.Insert(0,new SavedPage(core.DocumentTitle,core.Source,DateTimeOffset.Now));if(history.Count>2000)history.RemoveRange(2000,history.Count-2000);Save("history.json",history);}};
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
             core.WebResourceRequested+=(_,e)=>{if(!preferences.BlockAds || e.ResourceContext==CoreWebView2WebResourceContext.Document)return;if(Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var u)&&AdHosts.Any(h=>u.Host.Equals(h,StringComparison.OrdinalIgnoreCase)||u.Host.EndsWith("."+h,StringComparison.OrdinalIgnoreCase)))e.Response=env.CreateWebResourceResponse(new MemoryStream(),403,"Blocked","Content-Type: text/plain");};
             if(t.SettingsPanel==null){if(Allowed(t.PendingUrl))NavigateTab(t,t.PendingUrl!);else SetHome(t,true);}if(active==t)RefreshNav();
