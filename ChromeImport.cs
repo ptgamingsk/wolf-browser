@@ -109,7 +109,7 @@ internal sealed partial class Browser
             string f=Path.Combine(folder,name);
             File.WriteAllText(f+".import.tmp",JsonSerializer.Serialize(merged));
             File.Move(f+".import.tmp",f,true);
-            target.Clear();target.AddRange(merged);return true;
+            target.Clear();target.AddRange(merged);if(name=="bookmarks.json")RefreshBookmarksBar();return true;
         }
         catch{ return false; }
     }

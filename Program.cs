@@ -20,11 +20,11 @@ internal static class Program
         int i=Array.IndexOf(args,"--profile");
         if(i>=0&&i+1<args.Length&&Guid.TryParseExact(args[i+1],"N",out var id))profile=id.ToString("N");
         string? url=args.FirstOrDefault(x=>Uri.TryCreate(x,UriKind.Absolute,out var u)&&(u.Scheme=="http"||u.Scheme=="https"));
-        new Application().Run(new Browser(url,profile));
+        new Application().Run(new Browser(url,profile,args.Contains("--private")));
     }
 }
 internal sealed record SavedPage(string Title, string Url, DateTimeOffset Time);
-internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true);
+internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true, bool BookmarksBar = true, bool MemorySaver = false, bool StrictTracking = false, bool RecordHistory = true, string HomeSearch = "Google", string? HomeShortcuts = null);
 internal sealed partial class Browser : Window
 {
     static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
@@ -32,6 +32,7 @@ internal sealed partial class Browser : Window
     static readonly string BaseFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PTGamingSK", "WOLF Browser");
     readonly string folder;
     readonly string? profileId;
+    readonly bool privateMode;
     readonly string profileLabel;
     readonly StackPanel strip = new() { Orientation = Orientation.Horizontal };
     readonly Grid content = new();
@@ -51,27 +52,29 @@ internal sealed partial class Browser : Window
         public TextBlock Title = new();
         public bool Closed, Initialized, Pinned, IsHome=true;
         public string? PendingUrl;
+        public DateTime LastSelected=DateTime.UtcNow;
         public Grid HomePanel = new();
         public Image Favicon = new();
         public Viewbox DefaultIcon = new();
         public Button CloseButton = new();
     }
     static readonly string[] AdHosts = { "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adnxs.com", "adsrvr.org", "rubiconproject.com", "pubmatic.com", "openx.net", "criteo.com", "criteo.net", "advertising.com", "smartadserver.com" };
-    public Browser(string? initialUrl=null,string? selectedProfile=null)
+    public Browser(string? initialUrl=null,string? selectedProfile=null,bool isPrivate=false)
     {
-        profileId=selectedProfile;
-        folder=profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
+        privateMode=isPrivate;profileId=privateMode?null:selectedProfile;
+        folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
-        profileLabel=profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.6.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
+        Title = "WOLF Browser 1.7.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
         WindowChrome.SetWindowChrome(this,new WindowChrome { CaptionHeight=0, ResizeBorderThickness=new Thickness(6), GlassFrameThickness=new Thickness(0), CornerRadius=new CornerRadius(0), UseAeroCaptionButtons=false });
         Directory.CreateDirectory(folder);
-        bookmarks=Read("bookmarks.json",new List<SavedPage>()); history=Read("history.json",new List<SavedPage>()); preferences=Read("settings.json",new Preferences());
+        bookmarks=Read("bookmarks.json",new List<SavedPage>()); history=Read("history.json",new List<SavedPage>()); preferences=privateMode?new Preferences(SavePasswords:false,Autofill:false,RestoreTabs:false,BookmarksBar:false,RecordHistory:false):Read("settings.json",new Preferences());
         var root=new Grid { Background=Ink };
         root.RowDefinitions.Add(new RowDefinition { Height=new GridLength(46) });
         root.RowDefinitions.Add(new RowDefinition { Height=new GridLength(53) });
+        root.RowDefinitions.Add(new RowDefinition { Height=GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height=new GridLength(1,GridUnitType.Star) });
         Content=root;
         var top=new Grid { Background=Bar, Margin=new Thickness(6,5,6,0) };
@@ -79,7 +82,7 @@ internal sealed partial class Browser : Window
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(1,GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(36) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(138) });
-        var brand=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(12,0,14,0), Background=Brushes.Transparent }; brand.Children.Add(WolfMark(26)); brand.Children.Add(new TextBlock { Text="WOLF", Foreground=Green, FontSize=15, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(7,0,0,0) });
+        var brand=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(12,0,14,0), Background=Brushes.Transparent }; brand.Children.Add(WolfMark(26)); brand.Children.Add(new TextBlock { Text=privateMode?"WOLF • SÚKROMNÉ":"WOLF", Foreground=Green, FontSize=15, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(7,0,0,0) });
         brand.MouseLeftButtonDown+=Drag; top.Children.Add(brand);
         var scroller=new ScrollViewer { Content=strip, HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden, VerticalScrollBarVisibility=ScrollBarVisibility.Disabled, VerticalAlignment=VerticalAlignment.Bottom, Height=37 };
         scroller.PreviewMouseWheel+=(_,e)=>{scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset-e.Delta);e.Handled=true;};
@@ -111,14 +114,14 @@ internal sealed partial class Browser : Window
         addressShell.Child=addrGrid;Grid.SetColumn(addressShell,1);nav.Children.Add(addressShell);
         var right=new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(6,0,8,0), VerticalAlignment=VerticalAlignment.Center };
         shieldButton=Btn("◇","Základné blokovanie reklám",ToggleAds);right.Children.Add(shieldButton);
-        right.Children.Add(Btn("↓","Stiahnuté súbory",()=>Core?.OpenDefaultDownloadDialog()));right.Children.Add(Btn("●","Profily: "+profileLabel,ShowProfiles));
+        right.Children.Add(Btn("↓","Stiahnuté súbory",ShowDownloads));if(!privateMode)right.Children.Add(Btn("●","Profily: "+profileLabel,ShowProfiles));
         menuButton=Btn("⋮","Menu",ShowMenu);right.Children.Add(menuButton);Grid.SetColumn(right,2);nav.Children.Add(right);
         Grid.SetRow(nav,1);root.Children.Add(nav);
-        content.Background=Ink;content.Margin=new Thickness(6,0,6,6);Grid.SetRow(content,2);root.Children.Add(content);
+        content.Background=Ink;content.Margin=new Thickness(6,0,6,6);Grid.SetRow(bookmarkBar,2);root.Children.Add(bookmarkBar);RefreshBookmarksBar();Grid.SetRow(content,3);root.Children.Add(content);
         status.Foreground=Muted;status.TextWrapping=TextWrapping.Wrap;status.Margin=new Thickness(20);content.Children.Add(status);
-        Loaded+=async (_,_)=>{if(!started){started=true;StartUpdateCheck();await RestoreSession(initialUrl);}};
+        Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode)StartUpdateCheck();StartMemorySaver();await RestoreSession(initialUrl);}};
         PreviewKeyDown+=OnKey;
-        Closing+=(_,_)=>{SaveSession();closing=true;StopUpdateCheck();foreach(var t in tabs.ToArray()){t.Closed=true;if(t.Initialized)t.Web.Dispose();}};
+        Closing+=(_,_)=>{if(!privateMode)SaveSession();closing=true;StopUpdateCheck();memoryTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;if(t.Initialized)t.Web.Dispose();}};
         UpdateShield();RefreshNav();
     }
     CoreWebView2? Core=>active?.Web.CoreWebView2;
@@ -156,19 +159,20 @@ internal sealed partial class Browser : Window
         int insert=pinned?tabs.TakeWhile(x=>x.Pinned).Count():tabs.Count;tabs.Insert(insert,t);strip.Children.Insert(insert,t.Header);content.Children.Add(t.Web);t.HomePanel=BuildHome(t);content.Children.Add(t.HomePanel);ApplyPinned(t);SetHome(t,true);if(foreground||active==null){Select(t);t.Header.BringIntoView();}else RefreshTabVisibility();
         try
         {
-            environment??=CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(folder,"WebView2"),options:new CoreWebView2EnvironmentOptions{AreBrowserExtensionsEnabled=true});
+            environment??=CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(folder,"WebView2"),options:new CoreWebView2EnvironmentOptions{AreBrowserExtensionsEnabled=!privateMode});
             var env=await environment;if(t.Closed||closing){t.Web.Dispose();return;}
-            await t.Web.EnsureCoreWebView2Async(env);t.Initialized=true;
+            if(privateMode){var options=env.CreateCoreWebView2ControllerOptions();options.IsInPrivateModeEnabled=true;await t.Web.EnsureCoreWebView2Async(env,options);}else await t.Web.EnsureCoreWebView2Async(env);t.Initialized=true;
             if(t.Closed||closing){t.Web.Dispose();return;}
             var core=t.Web.CoreWebView2;
-            core.Profile.IsPasswordAutosaveEnabled=preferences.SavePasswords;core.Profile.IsGeneralAutofillEnabled=preferences.Autofill;
+            core.Profile.IsPasswordAutosaveEnabled=!privateMode&&preferences.SavePasswords;core.Profile.IsGeneralAutofillEnabled=!privateMode&&preferences.Autofill;
+            ApplyPrivacy(core);core.DownloadStarting+=(_,e)=>TrackDownload(e.DownloadOperation);
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(_,e)=>{if(!Allowed(e.Uri)&&e.Uri!="about:blank"){e.Cancel=true;if(active==t)Title="WOLF Browser | Nepodporovaná adresa";return;}if(Allowed(e.Uri)){t.PendingUrl=e.Uri;SetHome(t,false);}};
             core.NewWindowRequested+=(_,e)=>{e.Handled=true;var dest=e.Uri;if(Allowed(dest))Dispatcher.BeginInvoke(new Action(()=>_ = AddTab(dest,foreground:false)));};
             core.FaviconChanged+=async (_,_)=>await RefreshFavicon(t);
             core.DocumentTitleChanged+=(_,_)=>{if(!t.Closed&&!t.IsHome){t.Title.Text=string.IsNullOrWhiteSpace(core.DocumentTitle)?"Nová karta":core.DocumentTitle;t.Header.ToolTip=t.Title.Text;if(active==t)Title=t.Title.Text+" | "+profileLabel+" | WOLF Browser";}};
             core.SourceChanged+=(_,_)=>{if(Allowed(core.Source))t.PendingUrl=core.Source;if(active==t)RefreshNav();};core.HistoryChanged+=(_,_)=>{if(active==t)RefreshNav();};
-            core.NavigationCompleted+=(_,e)=>{if(t.Closed)return;if(active==t){RefreshNav();if(!e.IsSuccess)Title="WOLF Browser | "+e.WebErrorStatus;}if(e.IsSuccess&&Allowed(core.Source)){history.Insert(0,new SavedPage(core.DocumentTitle,core.Source,DateTimeOffset.Now));if(history.Count>2000)history.RemoveRange(2000,history.Count-2000);Save("history.json",history);}};
+            core.NavigationCompleted+=(_,e)=>{if(t.Closed)return;if(active==t){RefreshNav();if(!e.IsSuccess)Title="WOLF Browser | "+e.WebErrorStatus;}if(!privateMode&&preferences.RecordHistory&&e.IsSuccess&&Allowed(core.Source)){history.Insert(0,new SavedPage(core.DocumentTitle,core.Source,DateTimeOffset.Now));if(history.Count>2000)history.RemoveRange(2000,history.Count-2000);Save("history.json",history);}};
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
             core.WebResourceRequested+=(_,e)=>{if(!preferences.BlockAds || e.ResourceContext==CoreWebView2WebResourceContext.Document)return;if(Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var u)&&AdHosts.Any(h=>u.Host.Equals(h,StringComparison.OrdinalIgnoreCase)||u.Host.EndsWith("."+h,StringComparison.OrdinalIgnoreCase)))e.Response=env.CreateWebResourceResponse(new MemoryStream(),403,"Blocked","Content-Type: text/plain");};
             if(Allowed(t.PendingUrl))NavigateTab(t,t.PendingUrl!);else SetHome(t,true);if(active==t)RefreshNav();
@@ -177,7 +181,7 @@ internal sealed partial class Browser : Window
     }
     void Select(Tab t)
     {
-        if(t.Closed)return;active=t;
+        if(t.Closed)return;active=t;t.LastSelected=DateTime.UtcNow;try{if(t.Initialized)t.Web.CoreWebView2.Resume();}catch{}
         RefreshTabVisibility();
         status.Visibility=Visibility.Collapsed;Title=t.Title.Text+" | WOLF Browser";RefreshNav();
     }
@@ -187,20 +191,20 @@ internal sealed partial class Browser : Window
         if(active!=t)return;active=null;if(tabs.Count==0)_=AddTab();else Select(tabs[Math.Min(i,tabs.Count-1)]);
     }
     static bool Allowed(string? s)=>Uri.TryCreate(s,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http")&&!string.IsNullOrEmpty(u.Host);
-    void Go(){if(active==null)return;string input=address.Text.Trim();if(input.Length==0){Home();return;}string dest=Allowed(input)?input:!input.Any(char.IsWhiteSpace)&&(input.Contains('.')||input.StartsWith("localhost",StringComparison.OrdinalIgnoreCase))&&Allowed("https://"+input)?"https://"+input:"https://www.google.com/search?q="+Uri.EscapeDataString(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
+    void Go(){if(active==null)return;string input=address.Text.Trim();if(input.Length==0){Home();return;}string dest=Allowed(input)?input:!input.Any(char.IsWhiteSpace)&&(input.Contains('.')||input.StartsWith("localhost",StringComparison.OrdinalIgnoreCase))&&Allowed("https://"+input)?"https://"+input:SearchUrl(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
     void Home(){if(active!=null){active.PendingUrl=null;SetHome(active,true);}}
     void RefreshNav(){var c=Core;address.Text=active?.IsHome==false&&Allowed(active.PendingUrl)?active.PendingUrl!:"";site.Text=address.Text.StartsWith("https://",StringComparison.OrdinalIgnoreCase)?"HTTPS":address.Text.StartsWith("http://",StringComparison.OrdinalIgnoreCase)?"HTTP":"⌕";site.FontSize=site.Text.Length>1?10:17;site.ToolTip="Protokol adresy (nie potvrdenie bezpečnosti stránky)";back.IsEnabled=active?.IsHome==false;forward.IsEnabled=c?.CanGoForward==true;reload.IsEnabled=c!=null;}
     T Read<T>(string name,T fallback) where T:class {try{return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder,name)))??fallback;}catch{return fallback;}}
-    void Save<T>(string name,T data){try{string f=Path.Combine(folder,name);File.WriteAllText(f+".tmp",JsonSerializer.Serialize(data));File.Move(f+".tmp",f,true);}catch(Exception ex){MessageBox.Show(this,"Uloženie zlyhalo: "+ex.Message,"WOLF Browser");}}
-    void Bookmark(){var c=Core;if(active?.IsHome!=false||c==null||!Allowed(c.Source))return;if(bookmarks.Any(x=>x.Url==c.Source)){MessageBox.Show(this,"Táto stránka už je v záložkách.","Záložky");return;}bookmarks.Insert(0,new SavedPage(c.DocumentTitle,c.Source,DateTimeOffset.Now));Save("bookmarks.json",bookmarks);}
+    void Save<T>(string name,T data){if(privateMode)return;try{string f=Path.Combine(folder,name);File.WriteAllText(f+".tmp",JsonSerializer.Serialize(data));File.Move(f+".tmp",f,true);if(name=="bookmarks.json")RefreshBookmarksBar();}catch(Exception ex){MessageBox.Show(this,"Uloženie zlyhalo: "+ex.Message,"WOLF Browser");}}
+    void Bookmark(){if(privateMode)return;var c=Core;if(active?.IsHome!=false||c==null||!Allowed(c.Source))return;if(bookmarks.Any(x=>x.Url==c.Source)){MessageBox.Show(this,"Táto stránka už je v záložkách.","Záložky");return;}bookmarks.Insert(0,new SavedPage(c.DocumentTitle,c.Source,DateTimeOffset.Now));Save("bookmarks.json",bookmarks);}
     void UpdateShield(){shieldButton.Foreground=preferences.BlockAds?Green:Muted;shieldButton.ToolTip=preferences.BlockAds?"Blokovanie vybraných reklamných domén: zapnuté":"Blokovanie vybraných reklamných domén: vypnuté";}
     void ToggleAds(){preferences=preferences with{BlockAds=!preferences.BlockAds};Save("settings.json",preferences);UpdateShield();Core?.Reload();}
     void ShowMenu()
     {
-        var menu=new ContextMenu{Background=Surface,Foreground=White,BorderBrush=Hover,Padding=new Thickness(5),PlacementTarget=menuButton,Placement=PlacementMode.Bottom};
-        void Item(string text,Action action){var m=new MenuItem{Header=text,Foreground=White,Padding=new Thickness(12,7,12,7)};m.Click+=(_,_)=>action();menu.Items.Add(m);}
-        Item("Nová karta",()=>_=AddTab());Item("Obnoviť zatvorenú kartu",ReopenTab);Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",()=>Core?.OpenDefaultDownloadDialog());menu.Items.Add(new Separator());
-        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.6.0 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
+        var menu=DarkMenu(menuButton);
+        void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
+        Item("Nová karta",()=>_=AddTab());Item("Nové súkromné okno",OpenPrivate);Item("Nájsť na stránke (Ctrl+F)",ShowFind);Item("Stíšiť / zapnúť zvuk karty",()=>{if(active!=null)ToggleMute(active);});if(privateMode){Item("Stiahnuté súbory",ShowDownloads);Item("Zavrieť súkromné okno",Close);menu.IsOpen=true;return;}Item("Prispôsobiť domov",ShowHomeSettings);Item("Súkromie a výkon",ShowPrivacySettings);Item("Obnoviť zatvorenú kartu",ReopenTab);Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",()=>Core?.OpenDefaultDownloadDialog());menu.Items.Add(new Separator());
+        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.7.0 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
         menu.IsOpen=true;
     }
     Window Dialog(string title,double width,double height)=>new(){Title=title,Owner=this,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink,Foreground=White,FontFamily=FontFamily,ShowInTaskbar=false};
@@ -221,5 +225,5 @@ internal sealed partial class Browser : Window
         void Open(){if(list.SelectedItem is ListBoxItem item&&item.Tag is SavedPage p){d.Close();_=AddTab(p.Url);}}
         var open=Btn("Otvoriť","Otvoriť stránku",Open,100);open.FontSize=14;bar.Children.Add(open);var remove=Btn("Odstrániť","Odstrániť vybraný záznam",()=>{if(list.SelectedItem is ListBoxItem item&&item.Tag is SavedPage p){pages.Remove(p);Save(file,pages);Fill();}},115);remove.FontSize=14;bar.Children.Add(remove);list.MouseDoubleClick+=(_,_)=>Open();Fill();d.ShowDialog();
     }
-    void OnKey(object sender,KeyEventArgs e){if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.T){ReopenTab();e.Handled=true;return;}if(Keyboard.Modifiers==ModifierKeys.Control){switch(e.Key){case Key.T:_=AddTab();break;case Key.Tab:if(active!=null&&tabs.Count>1)Select(tabs[(tabs.IndexOf(active)+1)%tabs.Count]);break;case Key.W:if(active!=null)CloseTab(active);break;case Key.L:address.Focus();address.SelectAll();break;case Key.D:Bookmark();break;default:return;}e.Handled=true;}else if(e.Key==Key.F5){Core?.Reload();e.Handled=true;}}
+    void OnKey(object sender,KeyEventArgs e){if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.N){OpenPrivate();e.Handled=true;return;}if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.T){ReopenTab();e.Handled=true;return;}if(Keyboard.Modifiers==ModifierKeys.Control){switch(e.Key){case Key.F:ShowFind();break;case Key.T:_=AddTab();break;case Key.Tab:if(active!=null&&tabs.Count>1)Select(tabs[(tabs.IndexOf(active)+1)%tabs.Count]);break;case Key.W:if(active!=null)CloseTab(active);break;case Key.L:address.Focus();address.SelectAll();break;case Key.D:Bookmark();break;default:return;}e.Handled=true;}else if(e.Key==Key.F5){Core?.Reload();e.Handled=true;}}
 }

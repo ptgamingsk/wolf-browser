@@ -97,7 +97,7 @@ internal sealed partial class Browser
                 }
                 if(takeSettings&&payload.Settings!=null&&MessageBox.Show(d,"Prevziať nastavenia zo súboru? Nahradia aktuálne nastavenia tohto profilu.","WOLF Sync",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                 {
-                    preferences=payload.Settings;Save("settings.json",preferences);UpdateShield();
+                    preferences=payload.Settings;Save("settings.json",preferences);UpdateShield();RefreshBookmarksBar();
                     if(Core is{} c){c.Profile.IsPasswordAutosaveEnabled=preferences.SavePasswords;c.Profile.IsGeneralAutofillEnabled=preferences.Autofill;}
                     result+=" Nastavenia prevzaté.";
                 }

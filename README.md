@@ -1,15 +1,15 @@
-# WOLF Browser 1.6.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.7.0 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Verejná testovacia verzia
-Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.6.0-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
+Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.7.0-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
 
 ## Inštalátor Windows
-V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.6.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.6.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.7.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.7.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.6.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.7.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
 Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
@@ -23,7 +23,7 @@ Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča 
 - Klávesové skratky Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, F5 pri zameraní hostiteľského okna; pri zameraní webu treba otestovať.
 
 ## Obmedzenia
-Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická inštalácia aktualizácií ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
+Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný automatická inštalácia aktualizácií ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
 
 ## 1.3.0
 Menu obsahuje nastavenia ukladania nových hesiel a automatického vypĺňania cez WebView2, správu kompatibilných lokálnych rozbalených rozšírení (iba dôveryhodné zdroje, bez automatického kopírovania rozšírení Chrome), a dobrovoľnú registráciu HTTP/HTTPS v aktuálnom používateľskom účte Windows. Existujúci profil WebView2 sa zachová. Priamy import hesiel, cookies a Google Sync nie je implementovaný; samostatné používateľské profily WOLF zatiaľ nie sú implementované. Kompatibilitu rozšírení a registráciu treba overiť na Windows.
@@ -37,3 +37,6 @@ Samostatné lokálne profily (menu Používateľské profily), oddelené úloži
 
 ## 1.6.0
 Karty: kontextové menu, pripnutie, presunutie myšou v rámci pripnutých/nepripnutých, duplikovanie, Ctrl+Shift+T na obnovenie posledných zatvorených kariet, Ctrl+Tab, uloženie najviac 20 kariet pri riadnom ukončení (voliteľné v nastaveniach), favicon z WebView2 a natívna domovská stránka. Obnovujú sa URL, nie stav formulárov či videí. Záznam relácie je lokálny, nešifrovaný a prepisuje ho posledné zatvorené okno profilu. Odkazy vyžadujúce nové okno sa otvárajú v novej karte. Klávesové skratky pri zameraní webu vyžadujú test. Import Chrome podporuje Bookmarks aj Account Bookmarks, spoločné čítanie záložiek a presnejšie diagnostické chyby. Pri histórii môže byť stále potrebné Chrome úplne ukončiť. Nezaručuje import všetkých profilov alebo všetkých účtových údajov. Funkcie treba otestovať na Windows.
+
+## 1.7.0
+Súkromné okno WebView2 InPrivate v samostatnom procese s dočasným dátovým priečinkom a bez vlastnej histórie, obnovy relácie, ukladania hesiel či rozšírení. Dočasný priečinok môže po ukončení zostať na disku; súkromné prehliadanie nie je anonymizácia siete, stiahnuté súbory zostávajú. Lišta záložiek, vyhľadávanie textu cez WebView2 Find, stíšenie karty, voľba vyhľadávača a štyroch odkazov na domovskej stránke, ochrana pred sledovaním Balanced/Strict, vymazanie cookies/cache po potvrdení, správca sťahovania pre aktuálne okno s pozastavením/obnovením podľa podpory servera. Voliteľná úspora pamäte skúša pozastaviť skryté nepripnuté tiché karty po 5 minútach a obnoví ich pri výbere. Predvolene vypnutá, môže zastaviť tichú prácu na pozadí. Tmavá šablóna menu bez bieleho okraja. Všetky funkcie vyžadujú test na Windows; bez bezpečnostného auditu.

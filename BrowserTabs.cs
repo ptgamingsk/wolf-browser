@@ -37,9 +37,10 @@ internal sealed partial class Browser
     }
     void ShowTabMenu(Tab t)
     {
-        var menu=new ContextMenu{Background=Surface,Foreground=White,BorderBrush=Hover,PlacementTarget=t.Header};
-        void Item(string text,Action action){var m=new MenuItem{Header=text,Foreground=White,Background=Surface};m.Click+=(_,_)=>action();menu.Items.Add(m);}
+        var menu=DarkMenu(t.Header);
+        void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Nová karta",()=>_=AddTab());
+        Item(t.Initialized&&t.Web.CoreWebView2.IsMuted?"Zapnúť zvuk karty":"Stíšiť kartu",()=>ToggleMute(t));
         Item("Duplikovať kartu",()=>_=AddTab(t.IsHome?null:t.PendingUrl));
         Item(t.Pinned?"Odopnúť kartu":"Pripnúť kartu",()=>TogglePinned(t));
         Item("Obnoviť zatvorenú kartu",ReopenTab);
@@ -59,14 +60,14 @@ internal sealed partial class Browser
     }
     void RememberClosed(Tab t)
     {
-        if(t.IsHome||!Allowed(t.PendingUrl))return;
+        if(privateMode||t.IsHome||!Allowed(t.PendingUrl))return;
         if(recentlyClosed.Count>=30){var keep=recentlyClosed.Take(29).Reverse().ToArray();recentlyClosed.Clear();foreach(var x in keep)recentlyClosed.Push(x);}
         recentlyClosed.Push(new SessionTab(t.PendingUrl,t.Pinned));
     }
     void ReopenTab(){if(recentlyClosed.TryPop(out var t))_=AddTab(t.Url,t.Pinned);}
     void SaveSession()
     {
-        if(!preferences.RestoreTabs)return;
+        if(privateMode||!preferences.RestoreTabs)return;
         try{
             var snapshot=tabs.Take(20).Select(t=>new SessionTab(t.IsHome?null:t.PendingUrl,t.Pinned)).ToList();
             int i=Math.Clamp(active==null?0:tabs.IndexOf(active),0,Math.Max(0,snapshot.Count-1));
@@ -86,6 +87,7 @@ internal sealed partial class Browser
         foreach(var t in tabs)
         {
             bool selected=t==active;
+            if(selected&&t.Initialized)try{t.Web.CoreWebView2.Resume();}catch{}
             t.Web.Visibility=selected&&!t.IsHome?Visibility.Visible:Visibility.Collapsed;
             t.HomePanel.Visibility=selected&&t.IsHome?Visibility.Visible:Visibility.Collapsed;
             t.Header.Background=selected?Surface:Bar;t.Title.Foreground=selected?White:Muted;
@@ -100,7 +102,7 @@ internal sealed partial class Browser
     }
     void NavigateTab(Tab t,string dest)
     {
-        if(t.Closed||!Allowed(dest))return;t.PendingUrl=dest;SetHome(t,false);
+        if(t.Closed||!Allowed(dest))return;t.PendingUrl=dest;if(t.Initialized)try{t.Web.CoreWebView2.Resume();}catch{}SetHome(t,false);
         if(t.Initialized)t.Web.CoreWebView2.Navigate(dest);
     }
     void GoBack()
@@ -126,19 +128,19 @@ internal sealed partial class Browser
         brand.Children.Add(WolfMark(100));
         var word=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18,0,0,0)};
         word.Children.Add(new TextBlock{Text="WOLF BROWSER",Foreground=Green,FontSize=38,FontWeight=FontWeights.Bold});
-        word.Children.Add(new TextBlock{Text="PTGAMINGSK  •  WOLF EDITION",Foreground=Muted,FontSize=13});
+        word.Children.Add(new TextBlock{Text=privateMode?"SÚKROMNÉ OKNO • BEZ LOKÁLNEJ HISTÓRIE":"PTGAMINGSK  •  WOLF EDITION",Foreground=Muted,FontSize=13});
         brand.Children.Add(word);stack.Children.Add(brand);
         var shell=new Border{Background=Surface,CornerRadius=new CornerRadius(24),BorderBrush=Hover,BorderThickness=new Thickness(1),Padding=new Thickness(14,5,8,5),Margin=new Thickness(0,0,0,22)};
         var searchGrid=new DockPanel();
         var input=new TextBox{Background=Brushes.Transparent,Foreground=White,CaretBrush=White,BorderThickness=new Thickness(0),FontSize=16,VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(4),ToolTip="Vyhľadaj na internete"};
-        void Search(){string q=input.Text.Trim();if(q.Length>0)NavigateTab(t,Allowed(q)?q:"https://www.google.com/search?q="+Uri.EscapeDataString(q));}
+        void Search(){string q=input.Text.Trim();if(q.Length>0)NavigateTab(t,Allowed(q)?q:SearchUrl(q));}
         var search=Btn("Hľadať →","Vyhľadať",Search,100);search.Foreground=Green;search.FontSize=15;DockPanel.SetDock(search,Dock.Right);searchGrid.Children.Add(search);searchGrid.Children.Add(input);shell.Child=searchGrid;stack.Children.Add(shell);
         input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){Search();e.Handled=true;}};
         var shortcuts=new UniformGridWithFour(); 
-        foreach(var (label,url) in new[]{("Google","https://www.google.com/"),("YouTube","https://www.youtube.com/"),("Kick","https://kick.com/ptgamingsk"),("PTGamingSK","https://ptgamingsk.github.io/")}){
+        foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.6.0  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.7.0  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}
