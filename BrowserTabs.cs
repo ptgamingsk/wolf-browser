@@ -30,8 +30,8 @@ internal sealed partial class Browser
         t.Header.DragOver+=(_,e)=>{e.Effects=DragDropEffects.None;if(e.Data.GetDataPresent(tabDragFormat)&&int.TryParse(e.Data.GetData(tabDragFormat) as string,out int i)&&i>=0&&i<tabs.Count&&tabs[i].Pinned==t.Pinned)e.Effects=DragDropEffects.Move;e.Handled=true;};
         t.Header.Drop+=(_,e)=>{
             if(e.Data.GetDataPresent(tabDragFormat)&&int.TryParse(e.Data.GetData(tabDragFormat) as string,out int i)&&i>=0&&i<tabs.Count&&tabs[i].Pinned==t.Pinned){
-                var item=tabs[i];int target=tabs.IndexOf(t);if(i!=target){tabs.RemoveAt(i);tabs.Insert(target,item);strip.Children.Remove(item.Header);strip.Children.Insert(target,item.Header);}
-            }e.Handled=true;
+                localTabDrop=true;var item=tabs[i];int target=tabs.IndexOf(t);if(i!=target){tabs.RemoveAt(i);tabs.Insert(target,item);strip.Children.Remove(item.Header);strip.Children.Insert(target,item.Header);}
+            e.Effects=DragDropEffects.Move;}else e.Effects=DragDropEffects.None;e.Handled=true;
         };
         t.Header.MouseDown+=(_,e)=>{if(e.ChangedButton==MouseButton.Middle&&!t.Pinned){CloseTab(t);e.Handled=true;}};
         t.Header.MouseRightButtonUp+=(_,e)=>{ShowTabMenu(t);e.Handled=true;};
@@ -142,7 +142,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.8.3  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.8.4  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}

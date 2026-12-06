@@ -8,27 +8,6 @@ using System.Windows.Media;
 namespace WolfBrowser;
 internal sealed partial class Browser
 {
-    [DllImport("user32.dll")] static extern short GetKeyState(int key);
-    static ModifierKeys NativeModifiers()
-    {
-        ModifierKeys m=ModifierKeys.None;
-        if(GetKeyState(0x11)<0)m|=ModifierKeys.Control;
-        if(GetKeyState(0x10)<0)m|=ModifierKeys.Shift;
-        if(GetKeyState(0x12)<0)m|=ModifierKeys.Alt;
-        if(GetKeyState(0x5B)<0||GetKeyState(0x5C)<0)m|=ModifierKeys.Windows;
-        return m;
-    }
-    void OnWebAccelerator(Tab t,CoreWebView2AcceleratorKeyPressedEventArgs e)
-    {
-        if(e.Handled||closing||t!=active)return;
-        if(e.KeyEventKind!=CoreWebView2KeyEventKind.KeyDown&&e.KeyEventKind!=CoreWebView2KeyEventKind.SystemKeyDown)return;
-        var key=KeyInterop.KeyFromVirtualKey((int)e.VirtualKey);
-        var action=Shortcut(key,NativeModifiers());
-        if(action==null)return;
-        e.Handled=true;
-        if(e.PhysicalKeyStatus.WasKeyDown)return;
-        Dispatcher.BeginInvoke(new Action(()=>{if(!closing)RunShortcut(action);}));
-    }
     void OnKey(object sender,KeyEventArgs e)
     {
         if(e.Handled||closing)return;

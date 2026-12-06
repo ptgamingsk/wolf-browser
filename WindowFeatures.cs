@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
@@ -26,14 +29,43 @@ internal sealed partial class Browser
             SendMessage(hwnd,0x00A1,new IntPtr(2),new IntPtr(lp));
         }catch{try{DragMove();}catch{}}
     }
+    bool localTabDrop,skipSessionSave;
+    string SharedTabFormat=>"WOLF-Browser-Window-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder.ToUpperInvariant())));
+    sealed record TransferTab(string? Url,bool Pinned);
+    TransferTab? ReadCrossTab(IDataObject data)
+    {
+        if(privateMode||data.GetDataPresent(tabDragFormat)||!data.GetDataPresent(SharedTabFormat))return null;
+        try{if(data.GetData(SharedTabFormat) is not string value||value.Length>40000)return null;var t=JsonSerializer.Deserialize<TransferTab>(value);return t!=null&&(t.Url==null||Allowed(t.Url))?t:null;}catch{return null;}
+    }
+    void CrossWindowDragOver(object sender,DragEventArgs e)
+    {
+        if(e.Data.GetDataPresent(tabDragFormat))return;
+        e.Effects=ReadCrossTab(e.Data)!=null?DragDropEffects.Move:DragDropEffects.None;e.Handled=true;
+    }
+    void CrossWindowDrop(object sender,DragEventArgs e)
+    {
+        if(e.Data.GetDataPresent(tabDragFormat))return;
+        var payload=ReadCrossTab(e.Data);e.Effects=DragDropEffects.None;e.Handled=true;
+        if(payload==null||closing)return;
+        int target=tabs.FindIndex(t=>IsDropOnHeader(t,e));if(target<0)target=tabs.Count;
+        _=AddTab(payload.Url,payload.Pinned,true,target);e.Effects=DragDropEffects.Move;
+        Activate();
+    }
+    static bool IsDropOnHeader(Tab t,DragEventArgs e){var pt=e.GetPosition(t.Header);return pt.X>=0&&pt.Y>=0&&pt.X<=t.Header.ActualWidth&&pt.Y<=t.Header.ActualHeight;}
+    void FinishMovedTab(Tab t)
+    {
+        if(t.Closed||closing)return;
+        if(tabs.Count==1){skipSessionSave=true;Close();}else CloseTab(t);
+    }
     void DragOrDetach(Tab t,int index)
     {
-        bool escaped=false,released=false;
+        bool escaped=false,released=false;localTabDrop=false;
         QueryContinueDragEventHandler handler=(_,e)=>{if(e.EscapePressed)escaped=true;else if((e.KeyStates&DragDropKeyStates.LeftMouseButton)==0)released=true;};
         t.Header.QueryContinueDrag+=handler;
         DragDropEffects result;
-        try{result=DragDrop.DoDragDrop(t.Header,new DataObject(tabDragFormat,index.ToString()),DragDropEffects.Move);}
+        try{var data=new DataObject(tabDragFormat,index.ToString());if(!privateMode)data.SetData(SharedTabFormat,JsonSerializer.Serialize(new TransferTab(t.IsHome?null:t.PendingUrl,t.Pinned)));result=DragDrop.DoDragDrop(t.Header,data,DragDropEffects.Move);}
         finally{t.Header.QueryContinueDrag-=handler;}
+        if(result==DragDropEffects.Move&&!localTabDrop&&!privateMode&&!escaped&&!t.Closed&&!closing){if(t.IsHome||MessageBox.Show(this,"Karta sa otvorila v druhom okne. Zavrieť pôvodnú kartu? Neuložený obsah pôvodnej stránky sa nemusí zachovať.","WOLF Browser",MessageBoxButton.YesNo)==MessageBoxResult.Yes)FinishMovedTab(t);return;}
         if(result!=DragDropEffects.None||escaped||!released||t.Closed||closing||!GetCursorPos(out var cursor))return;
         var pt=PointFromScreen(new Point(cursor.X,cursor.Y));
         var origin=t.Header.TranslatePoint(new Point(0,0),this);
@@ -55,7 +87,7 @@ internal sealed partial class Browser
     {
         if(t.Closed||closing)return;
         if(!t.IsHome&&Allowed(t.PendingUrl)&&MessageBox.Show(this,"Karta sa v novom okne načíta znova. Neuložený formulár alebo prehrávanie sa nemusí zachovať. Presunúť kartu?","WOLF Browser",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        if(OpenWindow(t.IsHome?null:t.PendingUrl))CloseTab(t);
+        if(OpenWindow(t.IsHome?null:t.PendingUrl))FinishMovedTab(t);
     }
     static string MenuGlyph(string text)
     {

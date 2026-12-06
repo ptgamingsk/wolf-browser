@@ -1,15 +1,15 @@
-# WOLF Browser 1.8.3 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.8.4 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Verejná testovacia verzia
-Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.3-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
+Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.4-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
 
 ## Inštalátor Windows
-V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.3-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.3-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.4-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.4-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.3-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.4-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
 Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
@@ -52,3 +52,6 @@ Tlačidlo + za poslednou kartou, systémové presúvanie okna za prázdnu hornú
 
 ## 1.8.3 – Klávesové skratky
 Prehľad skratiek v menu. Spoločný obslužný kód pre WPF a WebView2 AcceleratorKeyPressed (akcie sú odložené na UI dispatcher). Navigácia, karty, okná, záložky, história, sťahovania, zoom, vyhľadávanie, tvrdé obnovenie, F11 (skrytie ovládacích líšt pri maximalizácii, nie exkluzívny fullscreen) a otvorenie nastavení súkromia. Neimplementuje všetky skratky Chrome; Ctrl+Shift+Delete otvorí nastavenia namiesto automatického mazania. Potrebné praktické testy zamerania webu, slovenského/českého rozloženia a správania stránok. Dokumentácia: https://support.google.com/chrome/answer/157179 a Microsoft WebView2 AcceleratorKeyPressed.
+
+## 1.8.4 – oprava klávesových skratiek a presun medzi oknami
+Odstránené nepodporované WebView2.AcceleratorKeyPressed a použité WPF PreviewKeyDown. Skratky pri zameraní webu vyžadujú test. Prenos karty medzi bežnými oknami rovnakého profilu cez potiahnutie na pás kariet znovu načíta URL v cieľovom okne. Po potvrdení sa pôvodná karta zavrie; posledná karta môže zavrieť zdrojové okno. Súkromné okná sa neprenášajú medzi procesmi. Živý obsah, formuláre a plynulé ťahanie nového okna ako v Chrome sa zatiaľ neprenášajú. Pri viacerých oknách zostáva existujúce obmedzenie ukladania relácie. Praktický test je potrebný.

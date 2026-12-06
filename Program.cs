@@ -65,7 +65,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.8.3 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.8.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -90,6 +90,7 @@ internal sealed partial class Browser : Window
         scroller.PreviewMouseWheel+=(_,e)=>{scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset-e.Delta);e.Handled=true;};
         scroller.PreviewMouseLeftButtonDown+=(s,e)=>{if(IsOnElement(plus,e)||tabs.Any(t=>IsOnElement(t.Header,e)))return;Drag(s,e);e.Handled=true;};
         top.MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource==top){Drag(s,e);e.Handled=true;}};
+        scroller.AllowDrop=true;scroller.PreviewDragOver+=CrossWindowDragOver;scroller.PreviewDrop+=CrossWindowDrop;
         Grid.SetColumn(scroller,1); top.Children.Add(scroller);
         var windowButtons=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right };
         windowButtons.Children.Add(Btn("−","Minimalizovať",()=>SystemCommands.MinimizeWindow(this),44));
@@ -123,7 +124,7 @@ internal sealed partial class Browser : Window
         status.Foreground=Muted;status.TextWrapping=TextWrapping.Wrap;status.Margin=new Thickness(20);content.Children.Add(status);
         Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode)StartUpdateCheck();StartMemorySaver();if(newWindow)await AddTab(initialUrl);else await RestoreSession(initialUrl);}};
         PreviewKeyDown+=OnKey;
-        Closing+=(_,_)=>{if(!privateMode)SaveSession();closing=true;StopUpdateCheck();memoryTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;if(t.Initialized)t.Web.Dispose();}};
+        Closing+=(_,_)=>{if(!privateMode&&!skipSessionSave)SaveSession();closing=true;StopUpdateCheck();memoryTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;if(t.Initialized)t.Web.Dispose();}};
         UpdateShield();RefreshNav();
     }
     CoreWebView2? Core=>active?.Web.CoreWebView2;
@@ -146,7 +147,7 @@ internal sealed partial class Browser : Window
     }
     void ToggleMax(){if(WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(this);else SystemCommands.MaximizeWindow(this);}
     void Drag(object sender,MouseButtonEventArgs e){if(e.ClickCount==2){ToggleMax();return;}if(e.LeftButton==MouseButtonState.Pressed)DragNativeWindow(e);}
-    async Task AddTab(string? url=null,bool pinned=false,bool foreground=true)
+    async Task AddTab(string? url=null,bool pinned=false,bool foreground=true,int? targetIndex=null)
     {
         if(closing)return;
         var t=new Tab{Pinned=pinned,PendingUrl=Allowed(url)?url:null};
@@ -158,7 +159,7 @@ internal sealed partial class Browser : Window
         Grid.SetColumn(t.Title,1);row.Children.Add(t.Title);
         var x=Btn("×","Zavrieť kartu",()=>CloseTab(t),26);x.FontSize=15;t.CloseButton=x;Grid.SetColumn(x,2);row.Children.Add(x);
         t.Header.Child=row;ConfigureTab(t);
-        int insert=pinned?tabs.TakeWhile(x=>x.Pinned).Count():tabs.Count;tabs.Insert(insert,t);strip.Children.Insert(insert,t.Header);content.Children.Add(t.Web);t.HomePanel=BuildHome(t);content.Children.Add(t.HomePanel);ApplyPinned(t);SetHome(t,true);if(foreground||active==null){Select(t);t.Header.BringIntoView();}else RefreshTabVisibility();
+        int pinnedCount=tabs.TakeWhile(x=>x.Pinned).Count();int insert=pinned?Math.Clamp(targetIndex??pinnedCount,0,pinnedCount):Math.Clamp(targetIndex??tabs.Count,pinnedCount,tabs.Count);tabs.Insert(insert,t);strip.Children.Insert(insert,t.Header);content.Children.Add(t.Web);t.HomePanel=BuildHome(t);content.Children.Add(t.HomePanel);ApplyPinned(t);SetHome(t,true);if(foreground||active==null){Select(t);t.Header.BringIntoView();}else RefreshTabVisibility();
         try
         {
             environment??=CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(folder,"WebView2"),options:new CoreWebView2EnvironmentOptions{AreBrowserExtensionsEnabled=!privateMode});
@@ -168,7 +169,7 @@ internal sealed partial class Browser : Window
             var core=t.Web.CoreWebView2;
             core.Profile.IsPasswordAutosaveEnabled=!privateMode&&preferences.SavePasswords;core.Profile.IsGeneralAutofillEnabled=!privateMode&&preferences.Autofill;
             ApplyPrivacy(core);core.DownloadStarting+=(_,e)=>TrackDownload(e.DownloadOperation);
-            t.Web.AcceleratorKeyPressed+=(_,e)=>OnWebAccelerator(t,e);
+            // WebView2 WPF forwards accelerator input to routed PreviewKeyDown; handled by OnKey.
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(_,e)=>{if(!Allowed(e.Uri)&&e.Uri!="about:blank"){e.Cancel=true;if(active==t)Title="WOLF Browser | Nepodporovaná adresa";return;}if(Allowed(e.Uri)){t.PendingUrl=e.Uri;SetHome(t,false);}};
             core.NewWindowRequested+=(_,e)=>{e.Handled=true;var dest=e.Uri;if(Allowed(dest))Dispatcher.BeginInvoke(new Action(()=>_ = AddTab(dest,foreground:false)));};
@@ -207,7 +208,7 @@ internal sealed partial class Browser : Window
         var menu=DarkMenu(menuButton);
         void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Klávesové skratky",ShowShortcuts);Item("Nová karta",()=>_=AddTab());Item("Nové okno",()=>OpenWindow(null));Item("Nové súkromné okno",OpenPrivate);Item("Nájsť na stránke (Ctrl+F)",ShowFind);Item("Stíšiť / zapnúť zvuk karty",()=>{if(active!=null)ToggleMute(active);});if(privateMode){Item("Stiahnuté súbory",ShowDownloads);Item("Zavrieť súkromné okno",Close);menu.IsOpen=true;return;}Item("Prispôsobiť domov",ShowHomeSettings);Item("Súkromie a výkon",ShowPrivacySettings);Item("Obnoviť zatvorenú kartu",ReopenTab);Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",ShowDownloads);menu.Items.Add(new Separator());
-        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.8.3 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
+        Item("WOLF Sync",ShowWolfSync);Item("WOLF Update",()=>_ = CheckForUpdates(true));Item("Používateľské profily",ShowProfiles);Item("Import z Google Chrome",ShowChromeImport);Item("Prenos hesiel z Chrome",ShowPasswordTransfer);Item("Heslá a automatické vypĺňanie",ShowPasswordSettings);Item("Rozšírenia",()=>_ = ShowExtensions());Item("Predvolený prehliadač",RegisterDefaultBrowser);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.8.4 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
         menu.IsOpen=true;
     }
     Window Dialog(string title,double width,double height)=>new(){Title=title,Owner=this,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink,Foreground=White,FontFamily=FontFamily,ShowInTaskbar=false};
