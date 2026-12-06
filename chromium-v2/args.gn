@@ -1,0 +1,10 @@
+# Native Chromium development build, Windows x64. Not a distribution build.
+is_debug = false
+is_component_build = true
+is_chrome_branded = false
+is_official_build = false
+target_cpu = "x64"
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+use_remoteexec = false
