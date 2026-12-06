@@ -109,20 +109,6 @@ internal sealed partial class Browser
         active.Web.ZoomFactor=direction==0?1:direction>0?levels.FirstOrDefault(x=>x>z+0.001,5):levels.LastOrDefault(x=>x<z-0.001,0.25);
     }
     void ToggleBookmarkBar(){preferences=preferences with{BookmarksBar=!preferences.BookmarksBar};Save("settings.json",preferences);if(!fullScreen)RefreshBookmarksBar();}
-    bool fullScreen;
-    WindowState previousWindowState;
-    void ToggleFullScreen()
-    {
-        if(Content is not Grid root)return;
-        if(!fullScreen){
-            previousWindowState=WindowState;fullScreen=true;
-            foreach(UIElement el in root.Children)if(Grid.GetRow(el)<3)el.Visibility=Visibility.Collapsed;
-            root.Margin=new Thickness(0);WindowState=WindowState.Maximized;root.Margin=new Thickness(0);
-        }else{
-            fullScreen=false;foreach(UIElement el in root.Children)if(Grid.GetRow(el)<3)el.Visibility=Visibility.Visible;
-            WindowState=previousWindowState;root.Margin=WindowState==WindowState.Maximized?new Thickness(7):new Thickness(0);RefreshBookmarksBar();
-        }
-    }
     void ShowShortcuts()
     {
         var d=Dialog("Klávesové skratky | WOLF Browser",690,660);

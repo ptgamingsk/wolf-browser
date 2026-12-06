@@ -24,7 +24,7 @@ internal static class Program
     }
 }
 internal sealed record SavedPage(string Title, string Url, DateTimeOffset Time);
-internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true, bool BookmarksBar = true, bool MemorySaver = false, bool StrictTracking = false, bool RecordHistory = true, string HomeSearch = "Google", string? HomeShortcuts = null);
+internal sealed record Preferences(bool BlockAds = false, bool SavePasswords = true, bool Autofill = true, bool RestoreTabs = true, bool BookmarksBar = true, bool MemorySaver = false, bool StrictTracking = false, bool RecordHistory = true, string HomeSearch = "Google", string? HomeShortcuts = null, bool EnergySaver = false);
 internal sealed partial class Browser : Window
 {
     static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
@@ -69,7 +69,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.10.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -128,9 +128,10 @@ internal sealed partial class Browser : Window
         Grid.SetRow(nav,1);root.Children.Add(nav);
         content.Background=Ink;content.Margin=new Thickness(6,0,6,6);Grid.SetRow(bookmarkBar,2);root.Children.Add(bookmarkBar);RefreshBookmarksBar();Grid.SetRow(content,3);root.Children.Add(content);
         status.Foreground=Muted;status.TextWrapping=TextWrapping.Wrap;status.Margin=new Thickness(20);content.Children.Add(status);
-        Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode)StartUpdateCheck();StartMemorySaver();if(newWindow)await AddTab(initialUrl);else await RestoreSession(initialUrl);}};
+        if(!privateMode)RestoreWindowLayout();
+        Loaded+=async (_,_)=>{if(!started){started=true;if(!privateMode){StartUpdateCheck();StartAutoSync();}StartMemorySaver();if(newWindow)await AddTab(initialUrl);else await RestoreSession(initialUrl);}};
         PreviewKeyDown+=OnKey;
-        Closing+=(_,e)=>{if(!closing&&installOnClose&&!installingUpdate){if(TryInstallOnExit(e))return;}if(!privateMode&&!skipSessionSave&&tabs.Count>0)SaveSession();closing=true;StopUpdateCheck();memoryTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;RemoveSettings(t);if(t.Initialized)t.Web.Dispose();}};
+        Closing+=(_,e)=>{if(!closing&&installOnClose&&!installingUpdate){if(TryInstallOnExit(e))return;}if(!privateMode){SaveWindowLayout();if(!skipSessionSave&&tabs.Count>0)SaveSession();}closing=true;StopUpdateCheck();memoryTimer.Stop();autoSyncTimer.Stop();foreach(var t in tabs.ToArray()){t.Closed=true;RemoveSettings(t);if(t.Initialized)t.Web.Dispose();}};
         UpdateShield();RefreshNav();
     }
     CoreWebView2? Core=>active?.Web.CoreWebView2;
@@ -182,6 +183,7 @@ internal sealed partial class Browser : Window
             core.NavigationStarting+=(_,e)=>{if(!Allowed(e.Uri)&&e.Uri!="about:blank"){e.Cancel=true;if(active==t)Title="WOLF Browser | Nepodporovaná adresa";return;}if(Allowed(e.Uri)){t.PendingUrl=e.Uri;SetHome(t,false);}};
             core.NewWindowRequested+=(_,e)=>{e.Handled=true;var dest=e.Uri;if(Allowed(dest))Dispatcher.BeginInvoke(new Action(()=>_ = AddTab(dest,foreground:false)));};
             core.FaviconChanged+=async (_,_)=>await RefreshFavicon(t);
+            core.ContainsFullScreenElementChanged+=(_,_)=>{if(!t.Closed&&active==t)SetVideoFullScreen(t,core.ContainsFullScreenElement);};
             core.DocumentTitleChanged+=(_,_)=>{if(!t.Closed&&!t.IsHome){t.Title.Text=string.IsNullOrWhiteSpace(core.DocumentTitle)?"Nová karta":core.DocumentTitle;t.Header.ToolTip=t.Title.Text;if(active==t)Title=t.Title.Text+" | "+profileLabel+" | WOLF Browser";}};
             core.SourceChanged+=(_,_)=>{if(Allowed(core.Source))t.PendingUrl=core.Source;if(active==t)RefreshNav();};core.HistoryChanged+=(_,_)=>{if(active==t)RefreshNav();};
             core.NavigationCompleted+=(_,e)=>{if(t.Closed)return;if(e.IsSuccess)_=RefreshFaviconAfterLoad(t);if(active==t){RefreshNav();if(!e.IsSuccess)Title="WOLF Browser | "+e.WebErrorStatus;}if(!privateMode&&preferences.RecordHistory&&e.IsSuccess&&Allowed(core.Source)){history.Insert(0,new SavedPage(core.DocumentTitle,core.Source,DateTimeOffset.Now));if(history.Count>2000)history.RemoveRange(2000,history.Count-2000);Save("history.json",history);}};
@@ -193,13 +195,14 @@ internal sealed partial class Browser : Window
     }
     void Select(Tab t)
     {
+        if(videoFullScreenTab!=null&&videoFullScreenTab!=t)ExitVideoFullScreen();
         if(t.Closed)return;active=t;t.LastSelected=DateTime.UtcNow;try{if(t.Initialized)t.Web.CoreWebView2.Resume();}catch{}
         RefreshTabVisibility();
         status.Visibility=Visibility.Collapsed;Title=t.Title.Text+" | WOLF Browser";RefreshNav();
     }
     void CloseTab(Tab t)
     {
-        if(t.Closed)return;CancelTabGesture();int i=tabs.IndexOf(t);RememberClosed(t);t.Closed=true;RemoveSettings(t);strip.Children.Remove(t.Header);content.Children.Remove(t.Web);content.Children.Remove(t.HomePanel);tabs.Remove(t);if(t.Initialized)t.Web.Dispose();
+        if(t.Closed)return;if(videoFullScreenTab==t)ExitVideoFullScreen();CancelTabGesture();int i=tabs.IndexOf(t);RememberClosed(t);t.Closed=true;RemoveSettings(t);strip.Children.Remove(t.Header);content.Children.Remove(t.Web);content.Children.Remove(t.HomePanel);tabs.Remove(t);if(t.Initialized)t.Web.Dispose();
         if(active!=t)return;active=null;if(tabs.Count==0)_=AddTab();else Select(tabs[Math.Min(i,tabs.Count-1)]);
     }
     static bool Allowed(string? s)=>Uri.TryCreate(s,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http")&&!string.IsNullOrEmpty(u.Host);

@@ -118,12 +118,12 @@ internal sealed partial class Browser
     void StartMemorySaver()
     {
         memoryTimer.Tick+=async (_,_)=>{
-            if(memoryCheck||closing||!preferences.MemorySaver)return;memoryCheck=true;
+            if(memoryCheck||closing||(!preferences.MemorySaver&&!EnergySaverActive()))return;memoryCheck=true;
             try{
                 foreach(var t in tabs.ToArray()){
-                    if(closing||!preferences.MemorySaver)break;
-                    if(t.Closed||!t.Initialized||t==active||t.Pinned||t.IsHome||DateTime.UtcNow-t.LastSelected<TimeSpan.FromMinutes(5))continue;
-                    try{var c=t.Web.CoreWebView2;if(c.IsDocumentPlayingAudio||c.IsSuspended||downloads.Any(x=>x.State==CoreWebView2DownloadState.InProgress))continue;await c.TrySuspendAsync();if(t==active||!preferences.MemorySaver)c.Resume();}catch{}
+                    if(closing||(!preferences.MemorySaver&&!EnergySaverActive()))break;
+                    if(t.Closed||!t.Initialized||t==active||t.Pinned||t.IsHome||DateTime.UtcNow-t.LastSelected<TimeSpan.FromMinutes(EnergySaverActive()?2:5))continue;
+                    try{var c=t.Web.CoreWebView2;if(c.IsDocumentPlayingAudio||c.IsSuspended||downloads.Any(x=>x.State==CoreWebView2DownloadState.InProgress))continue;await c.TrySuspendAsync();if(t==active||(!preferences.MemorySaver&&!EnergySaverActive()))c.Resume();}catch{}
                 }
             }finally{memoryCheck=false;}
         };memoryTimer.Start();

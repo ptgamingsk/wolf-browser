@@ -70,12 +70,12 @@ internal sealed partial class Browser
                     Heading(section,"Spravuj svoj profil a prenášaj údaje medzi zariadeniami.");
                     var profile=Card(profileLabel,"Lokálny profil WOLF. Automatická cloudová synchronizácia zatiaľ nie je dostupná.");
                     LinkButton(profile,"Používateľské profily",()=>OpenTool(ShowProfiles));
-                    LinkButton(profile,"WOLF Sync – šifrovaný export a import",()=>OpenTool(ShowWolfSync));
+                    LinkButton(profile,"WOLF Sync – šifrovaný export a import",()=>OpenTool(ShowWolfSync));LinkButton(profile,"Automatická synchronizácia záložiek",()=>OpenTool(ShowAutoSync));
                     LinkButton(profile,"Import z Google Chrome",()=>OpenTool(ShowChromeImport));break;
                 case "Heslá a automatické vypĺňanie":
                     Heading(section,"Nastavenia uložených hesiel a formulárov v aktuálnom profile.");
                     var passwords=Card("Heslá a formuláre","Spravuje ich WebView2; nejde o synchronizáciu s Google účtom.");
-                    LinkButton(passwords,"Nastavenia hesiel",()=>OpenTool(ShowPasswordSettings));LinkButton(passwords,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));break;
+                    LinkButton(passwords,"Lokálny trezor hesiel (beta)",()=>OpenTool(ShowPasswordVault));LinkButton(passwords,"Nastavenia hesiel",()=>OpenTool(ShowPasswordSettings));LinkButton(passwords,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));break;
                 case "Súkromie a zabezpečenie":
                     Heading(section,"Ochrana pred sledovaním, história a údaje stránok.");
                     var privacy=Card("Ochrana súkromia");
@@ -87,7 +87,7 @@ internal sealed partial class Browser
                 case "Výkon":
                     Heading(section,"Správa pamäte pri neaktívnych kartách.");
                     var perf=Card("Úspora pamäte","Pozastaví vhodné skryté tiché karty po 5 minútach. Môže ovplyvniť prácu na pozadí.");
-                    Option(perf,"Zapnúť úsporu pamäte",preferences.MemorySaver,v=>{preferences=preferences with{MemorySaver=v};if(!v)foreach(var t in tabs.Where(x=>x.Initialized))try{t.Web.CoreWebView2.Resume();}catch{};});break;
+                    Option(perf,"Zapnúť úsporu pamäte",preferences.MemorySaver,v=>{preferences=preferences with{MemorySaver=v};if(!v&&!EnergySaverActive())foreach(var t in tabs.Where(x=>x.Initialized))try{t.Web.CoreWebView2.Resume();}catch{};});Option(perf,"Úspora energie pri napájaní z batérie",preferences.EnergySaver,SetEnergySaver);break;
                 case "Vzhľad":
                     Heading(section,"WOLF EDITION – čierna, antracitová a neónová zelená.");
                     var appearance=Card("Panel nástrojov");

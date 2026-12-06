@@ -71,8 +71,8 @@ internal sealed partial class Browser
         Tile("tab","Nová karta",()=>_=AddTab());Tile("window","Nové okno",()=>OpenWindow(null));Tile("private","Súkromný režim",OpenPrivate);body.Children.Add(quick);
         Heading(privateMode?"Súkromné okno":"Tvoj WOLF");var account=Card();
         if(!privateMode){
-            Group(account,"user",profileLabel,s=>{Item(s,"user","Používateľské profily",ShowProfiles);Item(s,"sync","WOLF Sync",ShowWolfSync);});
-            Group(account,"key","Heslá a automatické vypĺňanie",s=>{Item(s,"key","Spravovať heslá",ShowPasswordSettings);Item(s,"sync","Prenos hesiel z Chrome",ShowPasswordTransfer);});
+            Group(account,"user",profileLabel,s=>{Item(s,"user","Používateľské profily",ShowProfiles);Item(s,"sync","WOLF Sync",ShowWolfSync);Item(s,"sync","Automatická synchronizácia",ShowAutoSync);});
+            Group(account,"key","Heslá a automatické vypĺňanie",s=>{Item(s,"key","Lokálny trezor hesiel (beta)",ShowPasswordVault);Item(s,"key","Nastavenia hesiel",ShowPasswordSettings);Item(s,"sync","Prenos hesiel z Chrome",ShowPasswordTransfer);});
             Group(account,"history","História",s=>{Item(s,"history","Zobraziť históriu",()=>ShowPages(history,"História","history.json"),"Ctrl+H");Item(s,"reset","Obnoviť zatvorenú kartu",ReopenTab,"Ctrl+Shift+T");});
         }
         Item(account,"download","Stiahnuté súbory",ShowDownloads,"Ctrl+J");
@@ -89,7 +89,7 @@ internal sealed partial class Browser
         controls.Children.Add(MenuButton("−",()=>{ZoomPage(-1);RefreshZoom();},false));controls.Children.Add(zlabel);controls.Children.Add(MenuButton("+",()=>{ZoomPage(1);RefreshZoom();},false));controls.Children.Add(MenuButton(MenuIcon("fullscreen"),ToggleFullScreen));zoomRow.Children.Add(controls);
         var zoomTitle=new TextBlock{Text="Priblíženie",Foreground=White,VerticalAlignment=VerticalAlignment.Center,FontSize=12};zoomRow.Children.Add(zoomTitle);zoom.Children.Add(zoomRow);RefreshZoom();
         var tools=Card();
-        Item(tools,"print","Tlač",PrintPage,"Ctrl+P");
+        Item(tools,"print","Tlač",PrintPage,"Ctrl+P");if(!privateMode)Item(tools,"globe","Preložiť verejnú stránku",TranslatePublicPage);
         Group(tools,"search","Nájsť a upraviť",s=>{Item(s,"search","Nájsť na stránke",ShowFind,"Ctrl+F");Item(s,"tab","Vyhľadať karty",ShowTabSearch,"Ctrl+Shift+A");});
         Group(tools,"monitor","Ďalšie nástroje",s=>{Item(s,"code","Vývojárske nástroje",OpenDevTools,"F12");Item(s,"sound","Stíšiť / zapnúť zvuk karty",()=>{if(active!=null)ToggleMute(active);});if(!privateMode){Item(s,"settings","Prispôsobiť domov",ShowHomeSettings);Item(s,"shield","Súkromie a výkon",ShowPrivacySettings);Item(s,"globe","Predvolený prehliadač",RegisterDefaultBrowser);}});
         if(!privateMode){
