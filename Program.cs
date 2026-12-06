@@ -18,7 +18,7 @@ internal static class Program
 }
 internal sealed record SavedPage(string Title, string Url, DateTimeOffset Time);
 internal sealed record Preferences(bool BlockAds = false);
-internal sealed class Browser : Window
+internal sealed partial class Browser : Window
 {
     static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     static readonly Brush Ink = B("#101214"), Bar = B("#181B1E"), Surface = B("#23272B"), Hover = B("#30363B"), Green = B("#53FC18"), White = B("#E7EBED"), Muted = B("#9CA5AA");
@@ -44,7 +44,7 @@ internal sealed class Browser : Window
     static readonly string[] AdHosts = { "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adnxs.com", "adsrvr.org", "rubiconproject.com", "pubmatic.com", "openx.net", "criteo.com", "criteo.net", "advertising.com", "smartadserver.com" };
     public Browser()
     {
-        Title = "WOLF Browser 1.1.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.2.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; WindowStyle=WindowStyle.None; ResizeMode=ResizeMode.CanResize;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
         WindowChrome.SetWindowChrome(this,new WindowChrome { CaptionHeight=0, ResizeBorderThickness=new Thickness(6), GlassFrameThickness=new Thickness(0), CornerRadius=new CornerRadius(0), UseAeroCaptionButtons=false });
@@ -179,18 +179,18 @@ internal sealed class Browser : Window
         var menu=new ContextMenu{Background=Surface,Foreground=White,BorderBrush=Hover,Padding=new Thickness(5),PlacementTarget=menuButton,Placement=PlacementMode.Bottom};
         void Item(string text,Action action){var m=new MenuItem{Header=text,Foreground=White,Padding=new Thickness(12,7,12,7)};m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Nová karta",()=>_=AddTab());Item("Záložky",()=>ShowPages(bookmarks,"Záložky","bookmarks.json"));Item("História",()=>ShowPages(history,"História","history.json"));Item("Stiahnuté súbory",()=>Core?.OpenDefaultDownloadDialog());menu.Items.Add(new Separator());
-        Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.1.0 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
+        Item("Import z Google Chrome",ShowChromeImport);Item("Nastavenia",ShowSettings);Item("O prehliadači",()=>MessageBox.Show(this,"WOLF Browser 1.2.0 – testovacia verzia\nPTGamingSK WOLF EDITION\nMicrosoft Edge WebView2 / WPF\nptgamingsk.github.io","O prehliadači"));
         menu.IsOpen=true;
     }
     Window Dialog(string title,double width,double height)=>new(){Title=title,Owner=this,Width=width,Height=height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Ink,Foreground=White,FontFamily=FontFamily,ShowInTaskbar=false};
     void ShowSettings()
     {
-        var d=Dialog("Nastavenia | WOLF Browser",570,320);var stack=new StackPanel{Margin=new Thickness(25)};d.Content=stack;
+        var d=Dialog("Nastavenia | WOLF Browser",570,380);var stack=new StackPanel{Margin=new Thickness(25)};d.Content=stack;
         stack.Children.Add(new TextBlock{Text="Súkromie a prehliadanie",FontSize=24,FontWeight=FontWeights.SemiBold,Foreground=Green,Margin=new Thickness(0,0,0,18)});
         var check=new CheckBox{Content="Blokovať vybrané reklamné domény",IsChecked=preferences.BlockAds,Foreground=White,FontSize=15,Margin=new Thickness(0,0,0,8)};
         check.Click+=(_,_)=>{if(check.IsChecked!=preferences.BlockAds)ToggleAds();};stack.Children.Add(check);
         stack.Children.Add(new TextBlock{Text="Experimentálny filter. Neblokuje všetky reklamy (napr. videoreklamy). Ak stránka nefunguje, vypni ho.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,22)});
-        var clear=Btn("Vymazať históriu","Vymaže vlastný zoznam histórie, nie cookies ani cache",()=>{if(MessageBox.Show(d,"Vymazať vlastný zoznam navštívených stránok? Cookies a cache zostanú.","História",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Clear();Save("history.json",history);}},210);clear.FontSize=14;clear.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(clear);d.ShowDialog();
+        var clear=Btn("Vymazať históriu","Vymaže vlastný zoznam histórie, nie cookies ani cache",()=>{if(MessageBox.Show(d,"Vymazať vlastný zoznam navštívených stránok? Cookies a cache zostanú.","História",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Clear();Save("history.json",history);}},210);clear.FontSize=14;clear.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(clear);var import=Btn("Import z Google Chrome","Preniesť záložky a históriu",()=>{d.Close();ShowChromeImport();},230);import.FontSize=14;import.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(import);d.ShowDialog();
     }
     void ShowPages(List<SavedPage> pages,string title,string file)
     {
@@ -204,6 +204,6 @@ internal sealed class Browser : Window
     static void ShowHome(WebView2 web)=>web.CoreWebView2.NavigateToString("""
 <!doctype html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action https://www.google.com; base-uri 'none'"><title>Nová karta</title><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 25%,#263b30 0,#171d1c 32%,#101214 75%);color:#e7ebed;font:15px 'Segoe UI',sans-serif}main{width:min(720px,94vw);padding:36px 24px;text-align:center}.brand{display:flex;align-items:center;justify-content:center;gap:22px;text-align:left}.brand svg{width:105px;filter:drop-shadow(0 0 18px #53fc1833)}h1{font-size:clamp(28px,5vw,51px);font-weight:750;letter-spacing:1px;margin:0}h1 span{color:#53fc18}p{color:#a7b3af;margin:7px 0;letter-spacing:3px;font-size:12px}form{display:flex;align-items:center;max-width:620px;margin:40px auto 28px;background:#23272b;border:1px solid #414a46;border-radius:30px;padding:7px 8px 7px 20px;box-shadow:0 12px 30px #0003}form:focus-within{border-color:#53fc18}input{flex:1;min-width:0;background:transparent;color:#fff;border:0;outline:none;font:inherit;padding:12px 10px}button{background:#53fc18;color:#10200c;border:0;border-radius:25px;padding:12px 20px;font-weight:bold;cursor:pointer}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px}a{display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #303a37;border-radius:15px;background:#202529;color:#e7ebed;text-decoration:none;padding:17px 9px}a:hover{border-color:#53fc18;background:#29352b}.icon{width:40px;height:40px;border-radius:13px;background:#353d3c;display:grid;place-items:center;font-size:21px;font-weight:bold}small{display:block;color:#9ca5aa;font-size:11px;letter-spacing:2px;margin-top:54px}.hint{color:#9ca5aa;letter-spacing:0;font-size:12px;margin:20px auto}
-</style></head><body><main><div class="brand"><svg viewBox="0 0 200 170" aria-label="Vlčí znak"><path d="M100 32 25 8 39 76 20 64 44 123 100 165 156 123 180 64 161 76 175 8Z" fill="#27342f" stroke="#53fc18" stroke-width="3"/><path d="M40 75 90 97 70 109ZM160 75 110 97 130 109Z" fill="#53fc18"/><path d="M100 55 78 129 100 152 122 129Z" fill="#45534d"/><path d="M86 126 114 126 100 140Z" fill="#101416"/></svg><div><h1>WOLF <span>BROWSER</span></h1><p>PTGAMINGSK • WOLF EDITION</p></div></div><form action="https://www.google.com/search" method="get"><span aria-hidden="true">⌕</span><input name="q" placeholder="Čo dnes hľadáš?" aria-label="Vyhľadávanie Google" required><button>Hľadať →</button></form><div class="links"><a href="https://www.google.com/"><span class="icon" style="color:#8ab4f8">G</span>Google</a><a href="https://www.youtube.com/"><span class="icon" style="color:#ff4848">▶</span>YouTube</a><a href="https://kick.com/ptgamingsk"><span class="icon" style="color:#53fc18">K</span>Kick</a><a href="https://ptgamingsk.github.io/"><span class="icon" style="color:#53fc18">W</span>PTGamingSK</a></div><small>WOLF BROWSER 1.1.0 • TESTOVACIA VERZIA</small></main></body></html>
+</style></head><body><main><div class="brand"><svg viewBox="0 0 200 170" aria-label="Vlčí znak"><path d="M100 32 25 8 39 76 20 64 44 123 100 165 156 123 180 64 161 76 175 8Z" fill="#27342f" stroke="#53fc18" stroke-width="3"/><path d="M40 75 90 97 70 109ZM160 75 110 97 130 109Z" fill="#53fc18"/><path d="M100 55 78 129 100 152 122 129Z" fill="#45534d"/><path d="M86 126 114 126 100 140Z" fill="#101416"/></svg><div><h1>WOLF <span>BROWSER</span></h1><p>PTGAMINGSK • WOLF EDITION</p></div></div><form action="https://www.google.com/search" method="get"><span aria-hidden="true">⌕</span><input name="q" placeholder="Čo dnes hľadáš?" aria-label="Vyhľadávanie Google" required><button>Hľadať →</button></form><div class="links"><a href="https://www.google.com/"><span class="icon" style="color:#8ab4f8">G</span>Google</a><a href="https://www.youtube.com/"><span class="icon" style="color:#ff4848">▶</span>YouTube</a><a href="https://kick.com/ptgamingsk"><span class="icon" style="color:#53fc18">K</span>Kick</a><a href="https://ptgamingsk.github.io/"><span class="icon" style="color:#53fc18">W</span>PTGamingSK</a></div><small>WOLF BROWSER 1.2.0 • TESTOVACIA VERZIA</small></main></body></html>
 """);
 }

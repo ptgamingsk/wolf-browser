@@ -1,11 +1,14 @@
-# WOLF Browser 1.1.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.2.0 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.1.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.2.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
-## Zmeny 1.1.0
+## Import z Chrome (1.2.0)
+Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač sa zatiaľ neregistruje.
+
+## Rozhranie (od 1.1.0)
 - Tmavá WPF titulná lišta a zaoblené karty, zatváranie jednotlivých kariet, prehľadnejšia navigácia.
 - Nová domovská stránka, záložky, história, predvolený dialóg sťahovania WebView2.
 - Nastavenia s experimentálnym blokovaním vybraných reklamných domén. Predvolene vypnuté. Filter nie je úplný, môže narušiť stránky; dá sa vypnúť.
