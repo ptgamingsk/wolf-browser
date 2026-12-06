@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>WOLF Browser</AssemblyName>
     <RootNamespace>WolfBrowser</RootNamespace>
-    <Version>1.11.8</Version>
+    <Version>1.11.9</Version>
     <Company>PTGamingSK</Company>
     <Product>WOLF Browser</Product>
     <ApplicationIcon>wolf.ico</ApplicationIcon>

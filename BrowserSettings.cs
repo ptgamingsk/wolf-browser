@@ -39,39 +39,64 @@ internal sealed partial class Browser
     }
     void AttachSettings(Tab t,string initial)
     {
-        var root=new Grid{Background=Ink};t.SettingsPanel=root;t.InternalAddress="wolf://settings";content.Children.Add(root);t.Title.Text="Nastavenia";t.Header.ToolTip="wolf://settings";
-        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        var settingsBackground=B("#202124");var settingsSurface=B("#28292B");var settingsRule=B("#3B3C3E");
+        var root=new Grid{Background=settingsBackground};t.SettingsPanel=root;t.InternalAddress="wolf://settings";content.Children.Add(root);t.Title.Text="Nastavenia";t.Header.ToolTip="wolf://settings";
+        root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(56)});
         root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
-        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(285)});
+        root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(265)});
         root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        var header=new DockPanel{Background=Bar,LastChildFill=true,Margin=new Thickness(0,0,0,1)};
-        var brand=new TextBlock{Text="🐺  Nastavenia",FontSize=25,Foreground=Green,FontWeight=FontWeights.SemiBold,Margin=new Thickness(22,16,24,16),VerticalAlignment=VerticalAlignment.Center};
-        DockPanel.SetDock(brand,Dock.Left);header.Children.Add(brand);
-        var search=new TextBox{Background=Surface,Foreground=White,CaretBrush=White,BorderBrush=Hover,Padding=new Thickness(12,9,12,9),Margin=new Thickness(10,12,24,12),FontSize=17,ToolTip="Vyhľadať sekciu nastavení"};
-        var searchWrap=new Grid{MaxWidth=710,HorizontalAlignment=HorizontalAlignment.Stretch};searchWrap.Children.Add(search);var hint=new TextBlock{Text="Vyhľadať nastavenia",Foreground=B("#B9C2C7"),FontSize=17,Margin=new Thickness(23,0,30,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};searchWrap.Children.Add(hint);search.TextChanged+=(_,_)=>hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;header.Children.Add(searchWrap);
-        Grid.SetColumnSpan(header,2);root.Children.Add(header);
-        var nav=new StackPanel{Margin=new Thickness(10,12,10,12)};
-        var navScroll=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Bar};Grid.SetRow(navScroll,1);root.Children.Add(navScroll);
-        var page=new StackPanel{Margin=new Thickness(30,28,30,30),MaxWidth=1000};
+        var balance=new ColumnDefinition{Width=new GridLength(265)};root.ColumnDefinitions.Add(balance);
+        root.SizeChanged+=(_,e)=>balance.Width=new GridLength(Math.Clamp(e.NewSize.Width-265-720,0,265));
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(20,0,0,0)};
+        brand.Children.Add(WolfMark(26));brand.Children.Add(new TextBlock{Text="Nastavenia",FontSize=22,Foreground=White,FontWeight=FontWeights.SemiBold,Margin=new Thickness(14,0,0,0),VerticalAlignment=VerticalAlignment.Center});root.Children.Add(brand);
+        var search=new TextBox{Background=Brushes.Transparent,Foreground=White,CaretBrush=White,BorderThickness=new Thickness(0),Padding=new Thickness(34,5,12,5),FontSize=13,VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Vyhľadať sekciu nastavení"};
+        var searchInner=new Grid();searchInner.Children.Add(search);
+        var glyph=MenuIcon("search",Muted,16);glyph.HorizontalAlignment=HorizontalAlignment.Left;glyph.Margin=new Thickness(12,0,0,0);glyph.IsHitTestVisible=false;searchInner.Children.Add(glyph);
+        var hint=new TextBlock{Text="Vyhľadať nastavenia",Foreground=B("#C3C4C6"),FontSize=13,Margin=new Thickness(34,0,12,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};searchInner.Children.Add(hint);search.TextChanged+=(_,_)=>hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        var searchWrap=new Border{Background=B("#353638"),CornerRadius=new CornerRadius(20),Height=36,MaxWidth=680,Margin=new Thickness(18,0,18,0),VerticalAlignment=VerticalAlignment.Center,Child=searchInner};Grid.SetColumn(searchWrap,1);root.Children.Add(searchWrap);
+        var nav=new StackPanel{Margin=new Thickness(0,4,0,12)};
+        var navScroll=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=settingsBackground};Grid.SetRow(navScroll,1);root.Children.Add(navScroll);
+        var page=new StackPanel{Margin=new Thickness(18,24,18,30),MaxWidth=680};
         var scroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetRow(scroll,1);Grid.SetColumn(scroll,1);root.Children.Add(scroll);
         var sections=new[]{"Ty a WOLF","Heslá a automatické vypĺňanie","Súkromie a zabezpečenie","Výkon","Vzhľad","Vyhľadávač","Predvolený prehliadač","Pri spustení","Jazyk","Stiahnuté súbory","Systém","Obnoviť nastavenia","Rozšírenia","Klávesové skratky","O prehliadači"};
         string selected=sections.Contains(initial)?initial:sections[0];
         Action? refreshAbout=null;
         void OpenTool(Action action){Dispatcher.BeginInvoke(action);}
-        void Heading(string text,string description){var title=Detail(text,30);title.Foreground=White;title.Margin=new Thickness(0,0,0,8);page.Children.Add(title);var desc=Detail(description,17);desc.Foreground=B("#C2CACF");desc.Margin=new Thickness(0,0,0,20);page.Children.Add(desc);}
-        StackPanel Card(string title,string? desc=null){var s=new StackPanel();var h=Detail(title,21);h.Foreground=White;h.Margin=new Thickness(0,0,0,8);s.Children.Add(h);if(desc!=null){var t=Detail(desc,16);t.Foreground=B("#C2CACF");s.Children.Add(t);}page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(12),Padding=new Thickness(22),Margin=new Thickness(0,0,0,16),Child=s});return s;}
-        void LinkButton(StackPanel s,string label,Action action){s.Children.Add(SettingsAction(label,action));}
-        void Option(StackPanel s,string label,bool value,Action<bool> apply){var cb=new CheckBox{Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap,FontSize=16,Foreground=White},IsChecked=value,Foreground=White,FontSize=16,Margin=new Thickness(0,11,0,11),VerticalContentAlignment=VerticalAlignment.Center};cb.LayoutTransform=new ScaleTransform(1.05,1.05);cb.Click+=(_,_)=>{apply(cb.IsChecked==true);Save("settings.json",preferences);};s.Children.Add(cb);}
+        void Heading(string text,string description){var title=Detail(text,15);title.Foreground=White;title.Margin=new Thickness(0,0,0,12);page.Children.Add(title);if(!string.IsNullOrEmpty(description)){var desc=Detail(description,13);desc.Foreground=B("#C2CACF");desc.Margin=new Thickness(0,0,0,14);page.Children.Add(desc);}}
+        StackPanel Card(string title,string? desc=null){var s=new StackPanel();var h=Detail(title,15);h.Foreground=White;h.Margin=new Thickness(0,0,0,6);s.Children.Add(h);if(desc!=null){var t=Detail(desc,13);t.Foreground=B("#C2CACF");s.Children.Add(t);}page.Children.Add(new Border{Background=settingsSurface,CornerRadius=new CornerRadius(9),Padding=new Thickness(18),Margin=new Thickness(0,0,0,14),Child=s});return s;}
+        Button SettingRow(FrameworkElement label,Action action,double height=48)
+        {
+            var line=new DockPanel{LastChildFill=true};
+            var arrow=new TextBlock{Text="›",FontSize=23,Foreground=Muted,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(14,0,0,0)};DockPanel.SetDock(arrow,Dock.Right);line.Children.Add(arrow);line.Children.Add(label);
+            var button=new Button{Content=line,Foreground=White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),MinHeight=height,Padding=new Thickness(20,8,24,8),HorizontalContentAlignment=HorizontalAlignment.Stretch,Cursor=System.Windows.Input.Cursors.Hand};
+            var frame=new FrameworkElementFactory(typeof(Border));frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});frame.SetBinding(Border.PaddingProperty,new System.Windows.Data.Binding("Padding"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);presenter.SetValue(ContentPresenter.VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);
+            var template=new ControlTemplate(typeof(Button)){VisualTree=frame};foreach(var property in new[]{UIElement.IsMouseOverProperty,UIElement.IsKeyboardFocusedProperty}){var trigger=new Trigger{Property=property,Value=true};trigger.Setters.Add(new Setter(Control.BackgroundProperty,B("#333537")));template.Triggers.Add(trigger);}button.Template=template;button.Click+=(_,_)=>action();return button;
+        }
+        TextBlock SettingLabel(string label)=>new(){Text=label,FontSize=14,Foreground=White,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
+        void LinkButton(StackPanel s,string label,Action action){s.Children.Add(SettingRow(SettingLabel(label),action));}
+        void ProfileRule(StackPanel s)=>s.Children.Add(new Border{Height=1,Background=settingsRule});
+        StackPanel ProfileCard(){var s=new StackPanel();page.Children.Add(new Border{Background=settingsSurface,CornerRadius=new CornerRadius(9),ClipToBounds=true,Margin=new Thickness(0,0,0,14),Child=s});return s;}
+        void ShowWolfServices(){
+            page.Children.Clear();scroll.ScrollToTop();Heading("Služby WOLF","");var services=ProfileCard();
+            LinkButton(services,"WOLF Sync – šifrovaný export a import",()=>OpenTool(ShowWolfSync));ProfileRule(services);
+            LinkButton(services,"Automatická synchronizácia",()=>OpenTool(ShowAutoSync));ProfileRule(services);
+            LinkButton(services,"Späť na Ty a WOLF",()=>ShowPage("Ty a WOLF"));
+        }
+        void Option(StackPanel s,string label,bool value,Action<bool> apply){var cb=new CheckBox{Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap,FontSize=14,Foreground=White},IsChecked=value,Foreground=White,FontSize=14,Margin=new Thickness(0,9,0,9),VerticalContentAlignment=VerticalAlignment.Center};cb.LayoutTransform=new ScaleTransform(1.05,1.05);cb.Click+=(_,_)=>{apply(cb.IsChecked==true);Save("settings.json",preferences);};s.Children.Add(cb);}
         void ShowPage(string section)
         {
-            refreshAbout=null;selected=section;page.Children.Clear();scroll.ScrollToTop();page.MaxWidth=section=="O prehliadači"?710:1000;
+            refreshAbout=null;selected=section;page.Children.Clear();scroll.ScrollToTop();page.MaxWidth=680;
             switch(section){
                 case "Ty a WOLF":
-                    Heading(section,"Spravuj svoj profil a prenášaj údaje medzi zariadeniami.");
-                    var profile=Card(profileLabel,"Lokálny profil WOLF. Voliteľná synchronizácia záložiek cez cloudový priečinok.");
-                    LinkButton(profile,"Používateľské profily",()=>OpenTool(ShowProfiles));
-                    LinkButton(profile,"WOLF Sync – šifrovaný export a import",()=>OpenTool(ShowWolfSync));LinkButton(profile,"Automatická synchronizácia záložiek",()=>OpenTool(ShowAutoSync));
-                    LinkButton(profile,"Import z Google Chrome",()=>OpenTool(ShowChromeImport));break;
+                    Heading(section,"");
+                    var profile=ProfileCard();
+                    var identityRow=new DockPanel{LastChildFill=true};
+                    var avatar=new Border{Width=46,Height=46,CornerRadius=new CornerRadius(23),Background=B("#314238"),Child=WolfMark(30),Margin=new Thickness(0,0,16,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(avatar,Dock.Left);identityRow.Children.Add(avatar);
+                    var profileText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};profileText.Children.Add(SettingLabel(profileLabel));profileText.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=13,Margin=new Thickness(0,4,0,0)});identityRow.Children.Add(profileText);
+                    profile.Children.Add(SettingRow(identityRow,()=>OpenTool(ManageProfiles),74));ProfileRule(profile);
+                    LinkButton(profile,"Služby WOLF",ShowWolfServices);ProfileRule(profile);
+                    LinkButton(profile,"Upraviť profil",()=>{EditActiveProfile();ShowPage("Ty a WOLF");});ProfileRule(profile);
+                    LinkButton(profile,"Importovať záložky a nastavenia",()=>OpenTool(ShowChromeImport));break;
                 case "Heslá a automatické vypĺňanie":
                     Heading(section,"Nastavenia uložených hesiel a formulárov v aktuálnom profile.");
                     var passwords=Card("Heslá a formuláre","Spravuje ich WebView2; nejde o synchronizáciu s Google účtom.");
@@ -173,9 +198,10 @@ internal sealed partial class Browser
         void FillNav(){
             nav.Children.Clear();
             foreach(var section in sections.Where(x=>string.IsNullOrWhiteSpace(search.Text)||x.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase))){
+                if((section=="Jazyk"||section=="Rozšírenia")&&string.IsNullOrWhiteSpace(search.Text))nav.Children.Add(new Border{Height=1,Background=settingsRule,Margin=new Thickness(0,8,0,8)});
                 bool current=section==selected;
-                var label=new DockPanel{LastChildFill=true};var icon=MenuIcon(SettingsIcon(section),current?B("#A2FF80"):Muted,20);icon.Margin=new Thickness(0,0,12,0);DockPanel.SetDock(icon,Dock.Left);label.Children.Add(icon);label.Children.Add(new TextBlock{Text=section,TextWrapping=TextWrapping.Wrap,FontWeight=current?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center});
-                var b=new Button{Content=label,Foreground=current?B("#A2FF80"):White,Background=current?B("#293E2B"):Bar,BorderThickness=new Thickness(0),Padding=new Thickness(12,10,12,10),MinHeight=44,HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,2,0,2),FontSize=16,Cursor=System.Windows.Input.Cursors.Hand,Template=SettingsButtonTemplate(current)};
+                var label=new DockPanel{LastChildFill=true};var icon=MenuIcon(SettingsIcon(section),current?Green:White,17);icon.Margin=new Thickness(0,0,18,0);DockPanel.SetDock(icon,Dock.Left);label.Children.Add(icon);label.Children.Add(new TextBlock{Text=section,TextWrapping=TextWrapping.Wrap,FontWeight=current?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center});
+                var b=new Button{Content=label,Foreground=current?B("#A2FF80"):White,Background=current?B("#2C3B2C"):Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(23,8,12,8),MinHeight=39,HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,8,0),FontSize=14,Cursor=System.Windows.Input.Cursors.Hand,Template=SettingsButtonTemplate(current)};
                 string target=section;b.Click+=(_,_)=>ShowPage(target);nav.Children.Add(b);
             }
         }
