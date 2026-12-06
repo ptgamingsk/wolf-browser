@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "1.11.11"
+#define AppVersion "1.11.12"
 #define AppExe "WOLF Browser.exe"
 
 [Setup]
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 OutputDir=..\installer-output
-OutputBaseFilename=WOLF-Browser-Setup-1.11.11-x64
+OutputBaseFilename=WOLF-Browser-Setup-1.11.12-x64
 SetupIconFile=..\wolf.ico
 UninstallDisplayIcon={app}\{#AppExe}
 WizardStyle=modern
@@ -25,7 +25,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.11.11.0
+VersionInfoVersion=1.11.12.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]

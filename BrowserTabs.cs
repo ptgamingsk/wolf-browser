@@ -166,7 +166,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.11.11  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.11.12  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}

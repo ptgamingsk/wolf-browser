@@ -170,12 +170,12 @@ internal sealed partial class Browser
             }else{
                 var card=new StackPanel();page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(9),ClipToBounds=true,Child=card,Margin=new Thickness(0,0,0,12)});
                 Option(card,"Ponúkať ukladanie hesiel","Používa vstavané ukladanie WebView2. Tieto záznamy sa nezobrazujú v lokálnom trezore.",preferences.SavePasswords,v=>preferences=preferences with{SavePasswords=v});
-                Option(card,"Automaticky vypĺňať bežné údaje formulárov","Nastavenie WebView2; nejde o automatické prihlasovanie WOLF.",preferences.Autofill,v=>preferences=preferences with{Autofill=v});
+                Option(card,"Automaticky vypĺňať bežné údaje formulárov","Nastavenie WebView2. Heslá z trezora vyplníš ručne ikonou kľúča pri adresnom riadku.",preferences.Autofill,v=>preferences=preferences with{Autofill=v});
                 CompactRow(card,"Šifrovanie v zariadení","Trezor používa Windows DPAPI. Iné programy rovnakého používateľa môžu mať prístup. Bez nezávislého bezpečnostného auditu.",MenuIcon("shield",Muted,18));
                 ActionLine(card,"Šifrovaný prenos hesiel","Voliteľný export a import lokálneho trezora cez WOLF Sync.","WOLF Sync",ShowWolfSync);
                 ActionLine(card,"Importovať heslá","Ručný import CSV z Chrome do lokálneho trezora; súbor sa neposiela na internet.","Vybrať súbor",()=>Run(()=>ImportVaultCsv()));
                 ActionLine(card,"Export hesiel","CSV nie je šifrovaný. Ulož ho iba do bezpečného lokálneho priečinka a po prenose ho vymaž.","Exportovať CSV",()=>Run(()=>ExportVaultCsv()));
-                CompactRow(card,"Windows Hello a prístupové kľúče","Zatiaľ nepodporované. Automatické prihlasovanie, zmena uniknutého hesla a kontrola únikov tiež nie sú implementované.",null);
+                CompactRow(card,"Windows Hello a prístupové kľúče","Zatiaľ nepodporované. Automatické prihlasovanie, automatické zachytávanie hesiel do trezora, zmena uniknutého hesla a kontrola únikov nie sú implementované.",null);
                 ActionLine(card,"Vymazať všetky údaje trezora","Odstráni ručne uložené záznamy WOLF; nemení heslá WebView2 ani heslá na iných zariadeniach.","Vymazať údaje",()=>Run(()=>{if(MessageBox.Show(this,"Natrvalo vymazať všetky záznamy lokálneho trezora?","WOLF",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes){ChangeVault(v=>v.Clear());Notice("Lokálny trezor bol vymazaný.");}}),true);
             }
         }
@@ -183,11 +183,11 @@ internal sealed partial class Browser
         search.TextChanged+=(_,_)=>{hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;if(search.Text.Length>0||selected=="Heslá")ShowPage("Heslá");};
         t.SettingsSelect=ShowPage;ShowPage(initial);
     }
-    void EditVaultEntry(VaultEntry? existing,Action refresh)
+    void EditVaultEntry(VaultEntry? existing,Action refresh,string? defaultSite=null)
     {
         var d=Dialog(existing==null?"Pridať heslo":"Upraviť heslo",560,500);var s=new StackPanel{Margin=new Thickness(22)};d.Content=new ScrollViewer{Content=s,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         var title=Detail(existing==null?"Pridať heslo":"Upraviť heslo",23);title.Foreground=Green;s.Children.Add(title);
-        s.Children.Add(Detail("Web alebo názov služby",13));var siteBox=new TextBox{Text=existing?.Site??"",MaxLength=512,Margin=new Thickness(0,0,0,12)};s.Children.Add(siteBox);
+        s.Children.Add(Detail("Web alebo názov služby",13));var siteBox=new TextBox{Text=existing?.Site??defaultSite??"",MaxLength=512,Margin=new Thickness(0,0,0,12)};s.Children.Add(siteBox);
         s.Children.Add(Detail("Používateľské meno",13));var userBox=new TextBox{Text=existing?.User??"",MaxLength=512,Margin=new Thickness(0,0,0,12)};s.Children.Add(userBox);
         s.Children.Add(Detail(existing==null?"Heslo":"Nové heslo (prázdne = bez zmeny)",13));var pass=new PasswordBox{MaxLength=4096,Margin=new Thickness(0,0,0,12)};s.Children.Add(pass);
         var msg=Detail("",12);msg.Foreground=Muted;
