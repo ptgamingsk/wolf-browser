@@ -25,7 +25,7 @@ internal sealed partial class Browser
         pw.Click+=(_,_)=>Apply();fill.Click+=(_,_)=>Apply();s.Children.Add(pw);s.Children.Add(fill);
         s.Children.Add(Detail("WebView2 ukladá nové heslá a údaje profilu do vlastného lokálneho úložiska. Po prihlásení môžu stránky zachovať reláciu podľa svojich pravidiel. Niektoré služby môžu prihlásenie v zabudovanom prehliadači odmietnuť."));
         s.Children.Add(Detail("Priamy import existujúcich hesiel z Chrome do správcu WebView2 nie je podporovaný. Použi dôveryhodného správcu hesiel s oficiálnym importom z Chrome alebo sa prihlás znova a ulož heslá. Súbor CSV s heslami nikomu neposielaj.",13));
-        s.Children.Add(ActionButton("Zatvoriť",()=>d.Close(),130));d.ShowDialog();
+        s.Children.Add(ActionButton("Prenos hesiel z Chrome",()=>{d.Close();ShowPasswordTransfer();}));s.Children.Add(ActionButton("Zatvoriť",()=>d.Close(),130));d.ShowDialog();
     }
     async Task ShowExtensions()
     {
