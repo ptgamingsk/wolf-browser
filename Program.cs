@@ -33,7 +33,7 @@ internal sealed partial class Browser : Window
     readonly string folder;
     readonly string? profileId;
     readonly bool privateMode;
-    readonly string profileLabel;
+    string profileLabel;
     readonly StackPanel strip = new() { Orientation = Orientation.Horizontal };
     readonly Grid content = new();
     readonly TextBox address = new();
@@ -68,8 +68,8 @@ internal sealed partial class Browser : Window
         privateMode=isPrivate;profileId=privateMode?null:selectedProfile;
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
-        profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.10.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
+        Title = "WOLF Browser 1.10.1 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -122,7 +122,7 @@ internal sealed partial class Browser : Window
         addressShell.Child=addrGrid;Grid.SetColumn(addressShell,1);nav.Children.Add(addressShell);
         var right=new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(6,0,8,0), VerticalAlignment=VerticalAlignment.Center };
         shieldButton=ToolbarIcon("shield","Základné blokovanie reklám",ToggleAds);right.Children.Add(shieldButton);
-        if(!privateMode)right.Children.Add(ToolbarIcon("puzzle","Rozšírenia",()=>_=ShowExtensions()));right.Children.Add(ToolbarIcon("download","Stiahnuté súbory",ShowDownloads));if(!privateMode)right.Children.Add(ToolbarIcon("user","Profily: "+profileLabel,ShowProfiles));
+        if(!privateMode)right.Children.Add(ToolbarIcon("puzzle","Rozšírenia",()=>_=ShowExtensions()));right.Children.Add(ToolbarIcon("download","Stiahnuté súbory",ShowDownloads));if(!privateMode){profileButton=ToolbarIcon("user","Profily: "+profileLabel,ShowProfiles);right.Children.Add(profileButton);}
         menuButton=ToolbarIcon("menu","Menu",ShowMenu);right.Children.Add(menuButton);Grid.SetColumn(right,2);nav.Children.Add(right);
         Grid.SetRow(nav,1);root.Children.Add(nav);
         content.Background=Ink;content.Margin=new Thickness(6,0,6,6);Grid.SetRow(bookmarkBar,2);root.Children.Add(bookmarkBar);RefreshBookmarksBar();Grid.SetRow(content,3);root.Children.Add(content);

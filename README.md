@@ -91,3 +91,6 @@ Kompaktná stránka podľa Chrome: užší panel s logom WOLF, stavom aktualizá
 
 ## 1.10.0 – odolnejšie aktualizácie
 Pri HTTP 403/429 sa ďalšie volania GitHub REST API odložia minimálne na hodinu podľa hlavičiek servera. Záložná kontrola verejného releases.atom overí prítomnosť inštalátora a kontrolného súčtu pred ponúknutím aktualizácie; SHA-256 kontrola ostáva. Krátka pamäťová cache znižuje opakované požiadavky v jednom procese. Ak zlyhá aj záložný zdroj, použi ručné stiahnutie v Releases. Bez uloženia tokenu do aplikácie. Praktický test HTTP 403 a záložného zdroja potrebný.
+
+## 1.10.1 – Profilový panel a oprava zostavenia
+Opravený nezatvorený text v hlásení aktualizácie 1.10.0. Profilové tlačidlo otvára animovaný panel s lokálnym avatarom, názvom, heslami, WOLF Sync, premenovaním, ďalšími profilmi a pridaním profilu. Hosť používa existujúci súkromný režim. Správa profilov zostáva samostatným dialógom. Žiadne Google prihlásenie ani cloudový účet; existujúce údaje sa nemažú. Praktické testy potrebné.

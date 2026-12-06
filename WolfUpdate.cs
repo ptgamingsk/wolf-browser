@@ -17,7 +17,7 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,10,0);
+    static readonly Version InstalledVersion=new(1,10,1);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
@@ -53,7 +53,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromFeed()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,ReleaseRoot+".atom");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.0");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.1");
         using var response=await UpdateHttp.SendAsync(request,HttpCompletionOption.ResponseHeadersRead);
         if(!response.IsSuccessStatusCode)throw new IOException("Kontrola vydaní je dočasne nedostupná. Najnovší inštalátor nájdeš v Poznámkach k vydaniam.");
         using var stream=await response.Content.ReadAsStreamAsync();
@@ -94,7 +94,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromApi()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.0");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.1");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
         if(response.StatusCode==HttpStatusCode.Forbidden||(int)response.StatusCode==429){
@@ -153,7 +153,7 @@ internal sealed partial class Browser
             if(closing)return;
             stagedInstaller=file;stagedRelease=release;
             SetUpdateState($"Verzia {release.Version} je stiahnutá a overená. Aktualizáciu dokončíš reštartovaním.");
-        }catch(Exception ex){if(!closing)SetUpdateState("Aktualizácia sa nepodarila. "+ex.Message+" — Ručné stiahnutie: Poznámky k vydaniam.);}
+        }catch(Exception ex){if(!closing)SetUpdateState("Aktualizácia sa nepodarila. "+ex.Message+" — Ručné stiahnutie: Poznámky k vydaniam.");}
         finally{checkingUpdates=false;if(!closing)UpdateStateChanged?.Invoke();}
     }
     async Task InstallStagedUpdate(Window owner)

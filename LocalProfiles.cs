@@ -11,7 +11,7 @@ internal sealed partial class Browser
 {
     static List<LocalProfile> LocalProfiles()
     {
-        var result=new List<LocalProfile>{new("","Hlavný profil")};
+        var main=new LocalProfile("","Hlavný profil");try{var stored=JsonSerializer.Deserialize<LocalProfile>(File.ReadAllText(Path.Combine(BaseFolder,"profile.json")));if(stored!=null&&stored.Id==""&&!string.IsNullOrWhiteSpace(stored.Name))main=stored;}catch{}var result=new List<LocalProfile>{main};
         var dir=Path.Combine(BaseFolder,"Profiles");
         if(!Directory.Exists(dir))return result;
         foreach(var path in Directory.EnumerateDirectories(dir))
@@ -26,7 +26,7 @@ internal sealed partial class Browser
         }
         return result;
     }
-    void ShowProfiles()
+    void ManageProfiles()
     {
         var d=Dialog("Používateľské profily | WOLF Browser",640,530);
         var root=new DockPanel{Margin=new Thickness(24)};d.Content=root;
