@@ -59,7 +59,7 @@ internal sealed partial class Browser
         var page=new StackPanel{Margin=new Thickness(18,24,18,30),MaxWidth=680};
         var scroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetRow(scroll,1);Grid.SetColumn(scroll,1);root.Children.Add(scroll);
         var sections=new[]{"Ty a WOLF","Heslá a automatické vypĺňanie","Súkromie a zabezpečenie","Výkon","Vzhľad","Vyhľadávač","Predvolený prehliadač","Pri spustení","Jazyk","Stiahnuté súbory","Systém","Obnoviť nastavenia","Rozšírenia","Klávesové skratky","O prehliadači"};
-        string selected=sections.Contains(initial)?initial:sections[0];
+        string selected=sections.Contains(initial)||initial=="Používateľské profily"?initial:sections[0];
         Action? refreshAbout=null;
         void OpenTool(Action action){Dispatcher.BeginInvoke(action);}
         void Heading(string text,string description){var title=Detail(text,15);title.Foreground=White;title.Margin=new Thickness(0,0,0,12);page.Children.Add(title);if(!string.IsNullOrEmpty(description)){var desc=Detail(description,13);desc.Foreground=B("#C2CACF");desc.Margin=new Thickness(0,0,0,14);page.Children.Add(desc);}}
@@ -93,10 +93,48 @@ internal sealed partial class Browser
                     var identityRow=new DockPanel{LastChildFill=true};
                     var avatar=new Border{Width=46,Height=46,CornerRadius=new CornerRadius(23),Background=B("#314238"),Child=WolfMark(30),Margin=new Thickness(0,0,16,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(avatar,Dock.Left);identityRow.Children.Add(avatar);
                     var profileText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};profileText.Children.Add(SettingLabel(profileLabel));profileText.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=13,Margin=new Thickness(0,4,0,0)});identityRow.Children.Add(profileText);
-                    profile.Children.Add(SettingRow(identityRow,()=>OpenTool(ManageProfiles),74));ProfileRule(profile);
+                    profile.Children.Add(SettingRow(identityRow,()=>ShowPage("Používateľské profily"),74));ProfileRule(profile);
                     LinkButton(profile,"Služby WOLF",ShowWolfServices);ProfileRule(profile);
                     LinkButton(profile,"Upraviť profil",()=>{EditActiveProfile();ShowPage("Ty a WOLF");});ProfileRule(profile);
                     LinkButton(profile,"Importovať záložky a nastavenia",()=>OpenTool(ShowChromeImport));break;
+                case "Používateľské profily":
+                    var backRow=SettingRow(SettingLabel("Späť na Ty a WOLF"),()=>ShowPage("Ty a WOLF"),38);
+                    backRow.Margin=new Thickness(0,0,0,10);page.Children.Add(backRow);
+                    Heading("Používateľské profily","");
+                    var profiles=ProfileCard();
+                    var form=new StackPanel{Margin=new Thickness(20,14,20,16),Visibility=Visibility.Collapsed};
+                    var newName=new TextBox{MaxLength=60,Height=36,Background=B("#353638"),Foreground=White,CaretBrush=White,BorderBrush=settingsRule,Padding=new Thickness(10,6,10,6),Margin=new Thickness(0,8,0,8)};
+                    var feedback=new TextBlock{Foreground=Muted,FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,0)};
+                    List<LocalProfile> available;
+                    try{available=LocalProfiles();}catch{available=new(){new LocalProfile(profileId??"",profileLabel)};feedback.Text="Niektoré profily sa nepodarilo načítať.";feedback.Visibility=Visibility.Visible;}
+                    foreach(var p in available){
+                        bool isCurrent=p.Id==(profileId??"");
+                        var row=new DockPanel{LastChildFill=true};
+                        var picture=new Border{Width=42,Height=42,CornerRadius=new CornerRadius(21),Background=B("#314238"),Child=WolfMark(27),Margin=new Thickness(0,0,14,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(picture,Dock.Left);row.Children.Add(picture);
+                        var names=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+                        names.Children.Add(SettingLabel(p.Name));
+                        names.Children.Add(new TextBlock{Text=isCurrent?"Aktívny profil":"Otvoriť v samostatnom okne",Foreground=isCurrent?Green:Muted,FontSize=12,Margin=new Thickness(0,4,0,0)});
+                        row.Children.Add(names);
+                        profiles.Children.Add(SettingRow(row,()=>{if(isCurrent)ShowPage("Ty a WOLF");else OpenNamedProfile(p);},66));ProfileRule(profiles);
+                    }
+                    var addLabel=new DockPanel{LastChildFill=true};var plus=MenuIcon("plus",Green,19);plus.Margin=new Thickness(0,0,16,0);DockPanel.SetDock(plus,Dock.Left);addLabel.Children.Add(plus);addLabel.Children.Add(SettingLabel("Pridať profil"));
+                    profiles.Children.Add(SettingRow(addLabel,()=>{form.Visibility=form.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;if(form.Visibility==Visibility.Visible)newName.Focus();}));
+                    form.Children.Add(SettingLabel("Názov nového profilu"));form.Children.Add(newName);
+                    void CreateLocalProfile(){
+                        string title=newName.Text.Trim();
+                        if(title.Length==0){feedback.Text="Zadaj názov profilu.";return;}
+                        try{
+                            if(LocalProfiles().Any(p=>string.Equals(p.Name,title,StringComparison.OrdinalIgnoreCase))){feedback.Text="Profil s týmto názvom už existuje.";return;}
+                            var created=new LocalProfile(Guid.NewGuid().ToString("N"),title);
+                            string dir=Path.Combine(BaseFolder,"Profiles",created.Id);Directory.CreateDirectory(dir);
+                            File.WriteAllText(Path.Combine(dir,"profile.json"),System.Text.Json.JsonSerializer.Serialize(created));
+                            ShowPage("Používateľské profily");
+                        }catch(Exception ex){feedback.Text="Vytvorenie profilu zlyhalo: "+ex.Message;}
+                    }
+                    var create=SettingsAction("Vytvoriť profil",CreateLocalProfile);create.FontSize=13;create.MinHeight=34;create.HorizontalAlignment=HorizontalAlignment.Right;create.Background=B("#314B2D");create.Foreground=Green;form.Children.Add(create);
+                    newName.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;CreateLocalProfile();}};
+                    form.Children.Add(feedback);profiles.Children.Add(form);
+                    var profileHint=Detail("Profily majú samostatné záložky, históriu, nastavenia, heslá WebView2, cookies a rozšírenia. Nie sú bezpečnostnou hranicou medzi používateľmi Windows.",12);profileHint.Foreground=Muted;page.Children.Add(profileHint);break;
                 case "Heslá a automatické vypĺňanie":
                     Heading(section,"Nastavenia uložených hesiel a formulárov v aktuálnom profile.");
                     var passwords=Card("Heslá a formuláre","Spravuje ich WebView2; nejde o synchronizáciu s Google účtom.");
@@ -199,7 +237,7 @@ internal sealed partial class Browser
             nav.Children.Clear();
             foreach(var section in sections.Where(x=>string.IsNullOrWhiteSpace(search.Text)||x.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase))){
                 if((section=="Jazyk"||section=="Rozšírenia")&&string.IsNullOrWhiteSpace(search.Text))nav.Children.Add(new Border{Height=1,Background=settingsRule,Margin=new Thickness(0,8,0,8)});
-                bool current=section==selected;
+                bool current=section==selected||(section=="Ty a WOLF"&&selected=="Používateľské profily");
                 var label=new DockPanel{LastChildFill=true};var icon=MenuIcon(SettingsIcon(section),current?Green:White,17);icon.Margin=new Thickness(0,0,18,0);DockPanel.SetDock(icon,Dock.Left);label.Children.Add(icon);label.Children.Add(new TextBlock{Text=section,TextWrapping=TextWrapping.Wrap,FontWeight=current?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center});
                 var b=new Button{Content=label,Foreground=current?B("#A2FF80"):White,Background=current?B("#2C3B2C"):Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(23,8,12,8),MinHeight=39,HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,8,0),FontSize=14,Cursor=System.Windows.Input.Cursors.Hand,Template=SettingsButtonTemplate(current)};
                 string target=section;b.Click+=(_,_)=>ShowPage(target);nav.Children.Add(b);
