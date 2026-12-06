@@ -73,3 +73,6 @@ Lokálne návrhy z otvorených kariet aktuálneho okna, záložiek a histórie. 
 
 ## 1.9.4 – Nastavenia vo vlastnej karte
 Nastavenia a O prehliadači sú natívnou internou kartou wolf://settings, nie webovou stránkou ani samostatným oknom. Menu znovu použije existujúcu kartu; z nej možno prejsť na bežnú adresu. Interná karta sa nepresúva do iného procesu a pri obnove relácie sa nahradí domovskou kartou. Pokročilé existujúce nástroje môžu naďalej otvárať dialógy. Praktický test rozloženia, navigácie a reštartu je potrebný.
+
+## 1.9.5 – Návrhy adresného riadka v štýle Chrome
+Kompaktné jednoriadkové návrhy pod celým adresným panelom, zaoblené zvýraznenie, modré adresy, lokálne dostupné favicony alebo náhradné ikony, označenie otvorenej karty a prioritné dopĺňanie adresy z miestnych údajov. Maximálne osem návrhov bez svetlého scrollbaru. Rozpísaný text sa neposiela službe návrhov. Praktický test rozloženia a dopĺňania je potrebný.

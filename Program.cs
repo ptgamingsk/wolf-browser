@@ -68,7 +68,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?"Hlavný profil":Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.9.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.9.5 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -115,7 +115,7 @@ internal sealed partial class Browser : Window
         var addrGrid=new Grid();addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});addrGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         site.Text="⌕";site.Foreground=Muted;site.FontSize=17;site.VerticalAlignment=VerticalAlignment.Center;site.Margin=new Thickness(8,0,10,0);addrGrid.Children.Add(site);
         address.Background=Brushes.Transparent;address.Foreground=White;address.CaretBrush=White;address.BorderThickness=new Thickness(0);address.FontSize=14;address.Padding=new Thickness(0);address.VerticalContentAlignment=VerticalAlignment.Center;
-        address.ToolTip="Vyhľadaj alebo zadaj webovú adresu • Alt+Enter otvorí výsledok v novej karte";ConfigureOmnibox();
+        address.ToolTip="Vyhľadaj alebo zadaj webovú adresu • Alt+Enter otvorí výsledok v novej karte";ConfigureOmnibox(addressShell);
         address.GotKeyboardFocus+=(_,_)=>addressShell.BorderBrush=Green;address.LostKeyboardFocus+=(_,_)=>addressShell.BorderBrush=B("#343B40");
         Grid.SetColumn(address,1);addrGrid.Children.Add(address);bookmarkStar=Btn("☆","Pridať záložku (Ctrl+D)",Bookmark,32);Grid.SetColumn(bookmarkStar,2);addrGrid.Children.Add(bookmarkStar);
         addressShell.Child=addrGrid;Grid.SetColumn(addressShell,1);nav.Children.Add(addressShell);
