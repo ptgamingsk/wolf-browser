@@ -12,7 +12,6 @@ jobs:
     env:
       MOZILLABUILD: C:\mozilla-build
       MOZBUILD_STATE_PATH: C:\wolf-mozbuild
-      MOZ_TELEMETRY_REPORTING: '0'
       MOZCONFIG: C:\wolf-gecko\mozconfig
     steps:
       - uses: actions/checkout@v4
@@ -89,3 +88,44 @@ jobs:
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
+      - name: Build multilingual experimental WOLF Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
+          & $iscc 'installer\WolfReborn.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
+          if (!(Test-Path 'installer-output\WOLF-Browser-REBORN-Setup-x64.exe')) { throw 'Setup missing' }
+      - name: Test Slovak and Czech installer and installed executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path 'installer-output\WOLF-Browser-REBORN-Setup-x64.exe').Path
+          foreach ($language in @('slovak','czech')) {
+            $dest = Join-Path $env:RUNNER_TEMP "wolf-installed-$language"
+            $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/LANG=$language"),('/DIR="' + $dest + '"'),'/TASKS=""') -PassThru
+            if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Setup test timed out' }
+            if ($p.ExitCode -ne 0) { throw "Setup failed: $language $($p.ExitCode)" }
+            $exe = Join-Path $dest 'firefox.exe'
+            if (!(Test-Path $exe)) { throw 'Installed executable missing' }
+            $profile = Join-Path $env:RUNNER_TEMP "wolf-profile-$language"
+            New-Item -ItemType Directory -Force $profile | Out-Null
+            $shot = Join-Path $env:RUNNER_TEMP "wolf-$language.png"
+            $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
+            if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Installed browser launch timed out' }
+            if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Installed browser smoke test failed' }
+          }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  WOLF-Browser-REBORN-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii
+      - name: Upload Setup only after installation tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-REBORN-Setup-x64-experimental
+          path: installer-output/
+          if-no-files-found: error
+          retention-days: 7

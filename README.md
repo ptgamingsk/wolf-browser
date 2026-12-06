@@ -21,3 +21,7 @@ Workflow WOLF REBORN – Gecko development build beží na štandardnom Windows 
 V izolovanom testovacom profile otestovať: uloženie fiktívneho hesla, automatické vyplnenie a zmenu hesla, reštart s uloženou reláciou, import fiktívneho Chrome CSV, oddelenie profilov, synchronizáciu testovacieho účtu medzi dvoma zariadeniami, prihlásenie do Google webových služieb, záložky a bezpečnostné aktualizácie. Žiadne presúvanie reálnych databáz Chrome/WOLF 1.x. Ak služba Mozilla neumožňuje kompatibilnú synchronizáciu v odvodenom produkte, použiť podporovanú alternatívu a jasne označiť jej poskytovateľa.
 
 Dokumentácia: https://firefox-source-docs.mozilla.org/contributing/build/artifact_builds.html
+
+## Jazyk a testovací inštalátor
+
+Samostatný experimentálny Setup používa Inno Setup a ponúka slovenčinu, češtinu a angličtinu. Inštaluje sa do odlišného priečinka a používa oddelený testovací profil. CI overuje tichú inštaláciu s voľbou oboch jazykov a spustenie nainštalovaného prehliadača. Setup je nepodpísaný testovací artefakt, nie verejné vydanie. Lokalizácia samotného Gecko UI vyžaduje kompatibilné jazykové balíky sk a cs; nie je zatiaľ súčasťou tohto buildu. Žiadne prepisovanie pôvodného WOLF ani automatické aktualizácie produkčného prehliadača.
