@@ -20,3 +20,19 @@ jobs:
           name: WOLF-Browser-1.4.0-Windows-x64
           path: publish/
           if-no-files-found: error
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
+          & $iscc 'installer\WolfBrowser.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-Browser-Setup-1.4.0-x64
+          path: installer-output/WOLF-Browser-Setup-1.4.0-x64.exe
+          if-no-files-found: error

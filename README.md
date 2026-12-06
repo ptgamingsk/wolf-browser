@@ -2,6 +2,9 @@
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
+## Inštalátor Windows
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.4.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.4.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+
 ## Zostavenie a spustenie
 V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.4.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
@@ -17,7 +20,7 @@ Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča 
 - Klávesové skratky Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, F5 pri zameraní hostiteľského okna; pri zameraní webu treba otestovať.
 
 ## Obmedzenia
-Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická aktualizácia aplikácie, inštalátor ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
+Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická aktualizácia aplikácie ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
 
 ## 1.3.0
 Menu obsahuje nastavenia ukladania nových hesiel a automatického vypĺňania cez WebView2, správu kompatibilných lokálnych rozbalených rozšírení (iba dôveryhodné zdroje, bez automatického kopírovania rozšírení Chrome), a dobrovoľnú registráciu HTTP/HTTPS v aktuálnom používateľskom účte Windows. Existujúci profil WebView2 sa zachová. Priamy import hesiel, cookies a Google Sync nie je implementovaný; samostatné používateľské profily WOLF zatiaľ nie sú implementované. Kompatibilitu rozšírení a registráciu treba overiť na Windows.
