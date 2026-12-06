@@ -1,20 +1,17 @@
-# WOLF Browser 1.0.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.1.0 – PTGamingSK WOLF EDITION
 
-Testovacia verzia zdrojového kódu pre Windows 11 x64. C# / .NET 10 / Microsoft Edge WebView2 (Chromium). Nie je to samostatne vyvinuté prehliadacie jadro.
+Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
-## Zostavenie cez GitHub (bez inštalácie SDK na vlastnom PC)
-1. Otvor Actions → WOLF Browser - Windows x64. Po úspešnom builde stiahni artefakt WOLF-Browser-1.0.0-Windows-x64.
-2. Rozbaľ celý artefakt a spusti WOLF Browser.exe. Ostatné súbory v priečinku sú potrebné.
+## Zostavenie a spustenie
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.1.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
-## Zostavenie lokálne
-Nainštaluj [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) a spusti BUILD-WINDOWS.cmd. Výsledok je v publish.
+## Zmeny 1.1.0
+- Tmavá WPF titulná lišta a zaoblené karty, zatváranie jednotlivých kariet, prehľadnejšia navigácia.
+- Nová domovská stránka, záložky, história, predvolený dialóg sťahovania WebView2.
+- Nastavenia s experimentálnym blokovaním vybraných reklamných domén. Predvolene vypnuté. Filter nie je úplný, môže narušiť stránky; dá sa vypnúť.
+- Existujúca história, záložky a profil WebView2 zostávajú v %LOCALAPPDATA%\PTGamingSK\WOLF Browser.
+- Vymazanie histórie v nastaveniach odstráni iba vlastný zoznam histórie, nie cookies ani cache.
+- Klávesové skratky Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, F5 pri zameraní hostiteľského okna; pri zameraní webu treba otestovať.
 
-## Požiadavky
-Windows 11 x64, Microsoft Edge WebView2 Evergreen Runtime (https://developer.microsoft.com/microsoft-edge/webview2/). Pripojenie na internet pre obnovenie NuGet balíkov a web. Aplikácia je nepodpísaná; SmartScreen ju môže označiť ako neznámu. Pred verejnou distribúciou treba otestovať a podpísať vydanie; neobchádzaj bezpečnostné upozornenia.
-
-## Funkcie v zdrojovom kóde
-Karty, adresa a Google vyhľadávanie, späť/vpred, obnovenie, domovská stránka, záložky, história, predvolený dialóg sťahovania WebView2. Skratky Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, F5 (pri zameraní hostiteľského okna; správanie pri zameraní webu treba otestovať).
-Údaje sú uložené v %LOCALAPPDATA%\PTGamingSK\WOLF Browser. Odstránenie histórie v menu čistí len vlastný zoznam histórie, nie cookies ani cache WebView2. Aplikácia nemá vlastnú telemetriu, ale WebView2 a navštívené stránky môžu používať sieťové služby a ukladať dáta podľa svojich nastavení.
-
-## Stav a obmedzenia
-Pred vydaním over kompiláciu, otváranie kariet, navigáciu, chyby certifikátov, prihlásenia, sťahovanie a povolenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Nie je implementovaný blokovač reklám, anonymný režim, plnohodnotný správca sťahovania, herný režim, aktualizácia aplikácie ani inštalátor. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Priebežne aktualizuj SDK a závislosti a testuj zmeny.
+## Obmedzenia
+Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická aktualizácia aplikácie, inštalátor ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
