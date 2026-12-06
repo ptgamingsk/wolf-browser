@@ -1,15 +1,15 @@
-# WOLF Browser 1.8.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.8.1 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Verejná testovacia verzia
-Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.0-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
+Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.1-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
 
 ## Inštalátor Windows
-V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.1-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.1-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.1-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
 Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
@@ -41,5 +41,8 @@ Karty: kontextové menu, pripnutie, presunutie myšou v rámci pripnutých/nepri
 ## 1.7.0
 Súkromné okno WebView2 InPrivate v samostatnom procese s dočasným dátovým priečinkom a bez vlastnej histórie, obnovy relácie, ukladania hesiel či rozšírení. Dočasný priečinok môže po ukončení zostať na disku; súkromné prehliadanie nie je anonymizácia siete, stiahnuté súbory zostávajú. Lišta záložiek, vyhľadávanie textu cez WebView2 Find, stíšenie karty, voľba vyhľadávača a štyroch odkazov na domovskej stránke, ochrana pred sledovaním Balanced/Strict, vymazanie cookies/cache po potvrdení, správca sťahovania pre aktuálne okno s pozastavením/obnovením podľa podpory servera. Voliteľná úspora pamäte skúša pozastaviť skryté nepripnuté tiché karty po 5 minútach a obnoví ich pri výbere. Predvolene vypnutá, môže zastaviť tichú prácu na pozadí. Tmavá šablóna menu bez bieleho okraja. Všetky funkcie vyžadujú test na Windows; bez bezpečnostného auditu.
 
-## 1.8.0 – WOLF Update: inštalácia a reštart
+## 1.8.1 – WOLF Update: inštalácia a reštart
 Opravy zostavenia 1.7.0 (WebView2 FindOptions a typ veľkosti sťahovania). Po výslovnom potvrdení používateľa môže WOLF Update stiahnuť a overiť SHA-256, spustiť inštalátor cez Windows Shell s viditeľným priebehom, ukončiť prehliadač a po úspešnej inštalácii spustiť nový EXE. Len nainštalovaná verzia (nie portable), bez iných otvorených procesov WOLF a bez prebiehajúcich sťahovaní. Inštalátor čaká na ukončenie pôvodného procesu a obnoví profil. Neobchádza ochranu Windows; stiahnutý EXE dostane značku internetového pôvodu. SHA-256 nie je digitálny podpis, vydavateľ zatiaľ nemá certifikát. Staršie verzie vyžadujú jeden manuálny upgrade. Funkciu treba prakticky otestovať pri budúcom vydaní 1.8.1 alebo novšom.
+
+## 1.8.1 – Animácie okna
+Natívny štýl okna s vlastnou lištou WindowChrome umožňuje systémové animácie minimalizovania a obnovenia, pokiaľ sú povolené v nastaveniach Windows. Vyžaduje praktický test na Windows 11 vrátane maximalizácie, Snap a zachovania vlastnej lišty.
