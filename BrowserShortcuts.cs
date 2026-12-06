@@ -11,6 +11,7 @@ internal sealed partial class Browser
     void OnKey(object sender,KeyEventArgs e)
     {
         if(e.Handled||closing)return;
+        if(tabGesture!=null&&e.Key==Key.Escape){CancelTabGesture();e.Handled=true;return;}
         if(HandleOmniboxKey(e))return;
         var action=Shortcut(e.Key==Key.System?e.SystemKey:e.Key,Keyboard.Modifiers);
         if(action==null)return;

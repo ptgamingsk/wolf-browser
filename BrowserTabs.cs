@@ -15,17 +15,10 @@ internal sealed partial class Browser
     readonly string tabDragFormat="WOLF-Browser-Tab-"+Guid.NewGuid().ToString("N");
     void ConfigureTab(Tab t)
     {
-        Point start=new();bool pressed=false;
-        t.Header.MouseLeftButtonDown+=(_,e)=>{if(IsOnElement(t.CloseButton,e))return;Select(t);start=e.GetPosition(t.Header);pressed=true;t.Header.CaptureMouse();e.Handled=true;};
-        t.Header.MouseLeftButtonUp+=(_,_)=>{pressed=false;if(t.Header.IsMouseCaptured)t.Header.ReleaseMouseCapture();};
-        t.Header.LostMouseCapture+=(_,_)=>pressed=false;
-        t.Header.MouseLeave+=(_,_)=>{if(Mouse.LeftButton!=MouseButtonState.Pressed)pressed=false;};
-        t.Header.MouseMove+=(_,e)=>{
-            if(!pressed||e.LeftButton!=MouseButtonState.Pressed){pressed=false;return;}
-            var pt=e.GetPosition(t.Header);
-            if(Math.Abs(pt.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(pt.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-            pressed=false;if(t.Header.IsMouseCaptured)t.Header.ReleaseMouseCapture();int index=tabs.IndexOf(t);if(index>=0)DragOrDetach(t,index);
-        };
+        t.Header.MouseLeftButtonDown+=(_,e)=>{if(IsOnElement(t.CloseButton,e))return;BeginTabGesture(t,e);};
+        t.Header.MouseLeftButtonUp+=(_,e)=>{if(tabGesture?.Tab==t){CompleteTabGesture(true);e.Handled=true;}};
+        t.Header.LostMouseCapture+=(_,_)=>{if(tabGesture?.Tab==t)CompleteTabGesture(false);};
+        t.Header.MouseMove+=(_,e)=>{if(tabGesture?.Tab==t)MoveTabGesture(e);};
         t.Header.AllowDrop=true;
         t.Header.DragOver+=(_,e)=>{e.Effects=DragDropEffects.None;if(e.Data.GetDataPresent(tabDragFormat)&&int.TryParse(e.Data.GetData(tabDragFormat) as string,out int i)&&i>=0&&i<tabs.Count&&tabs[i].Pinned==t.Pinned)e.Effects=DragDropEffects.Move;e.Handled=true;};
         t.Header.Drop+=(_,e)=>{
@@ -57,7 +50,7 @@ internal sealed partial class Browser
     }
     void TogglePinned(Tab t)
     {
-        tabs.Remove(t);strip.Children.Remove(t.Header);t.Pinned=!t.Pinned;
+        CancelTabGesture();tabs.Remove(t);strip.Children.Remove(t.Header);t.Pinned=!t.Pinned;
         int i=tabs.TakeWhile(x=>x.Pinned).Count();tabs.Insert(i,t);strip.Children.Insert(i,t.Header);ApplyPinned(t);t.Header.BringIntoView();
     }
     void RememberClosed(Tab t)
@@ -173,7 +166,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.10.3  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.10.4  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}

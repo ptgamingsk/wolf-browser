@@ -100,3 +100,6 @@ Pri bežnom štarte nainštalovaného WOLF Browsera bez ďalších bežiacich pr
 
 ## 1.10.3 – Aktualizácie na pozadí
 Odstránený blokujúci štartovací dialóg. Nová verzia sa kontroluje a sťahuje na pozadí, tlačidlo Aktualizovať sa zobrazí v hornej lište po overení SHA-256. Po výslovnom potvrdení možno aktualizovať a reštartovať alebo nainštalovať pri zatvorení aktuálneho jediného okna. Nepodpísané vydania sa nespúšťajú bez potvrdenia. Kontrolujú sa obe zobrazenia registra HKCU, používa sa existujúca inštalačná cesta a log inštalácie v priečinku Updates. Inštalátor nezatvára ďalšie aplikácie. Praktický test a identifikácia konkrétnej používateľskej chyby zostávajú potrebné.
+
+## 1.10.4 – Plynulé presúvanie kariet
+Hlavička karty sleduje myš a susedné hlavičky animovane uvoľňujú miesto. Poradie sa uloží pri pustení myši bez vytvorenia nového WebView2. Pripnuté karty zostávajú v svojej skupine. Escape/zrušenie zachová pôvodné poradie. Pri vytiahnutí mimo lišty sa použije existujúci presun medzi oknami (znovu načíta URL). Animácie rešpektujú nastavenie Windows. Praktické testy myši a viacerých okien sú potrebné.

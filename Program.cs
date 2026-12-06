@@ -69,7 +69,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.10.3 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.10.4 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -156,6 +156,7 @@ internal sealed partial class Browser : Window
     async Task AddTab(string? url=null,bool pinned=false,bool foreground=true,int? targetIndex=null)
     {
         if(closing)return;
+        CancelTabGesture();
         bool openSettings=!privateMode&&IsSettingsAddress(url);
         var t=new Tab{Pinned=pinned,PendingUrl=Allowed(url)?url:null};
         t.Web.DefaultBackgroundColor=System.Drawing.Color.FromArgb(16,18,20);
@@ -198,7 +199,7 @@ internal sealed partial class Browser : Window
     }
     void CloseTab(Tab t)
     {
-        if(t.Closed)return;int i=tabs.IndexOf(t);RememberClosed(t);t.Closed=true;RemoveSettings(t);strip.Children.Remove(t.Header);content.Children.Remove(t.Web);content.Children.Remove(t.HomePanel);tabs.Remove(t);if(t.Initialized)t.Web.Dispose();
+        if(t.Closed)return;CancelTabGesture();int i=tabs.IndexOf(t);RememberClosed(t);t.Closed=true;RemoveSettings(t);strip.Children.Remove(t.Header);content.Children.Remove(t.Web);content.Children.Remove(t.HomePanel);tabs.Remove(t);if(t.Initialized)t.Web.Dispose();
         if(active!=t)return;active=null;if(tabs.Count==0)_=AddTab();else Select(tabs[Math.Min(i,tabs.Count-1)]);
     }
     static bool Allowed(string? s)=>Uri.TryCreate(s,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http")&&!string.IsNullOrEmpty(u.Host);
