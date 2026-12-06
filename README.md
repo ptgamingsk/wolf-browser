@@ -79,3 +79,6 @@ Kompaktné jednoriadkové návrhy pod celým adresným panelom, zaoblené zvýra
 
 ## 1.9.6 – Čitateľnejšie nastavenia
 Vlastný tmavý template tlačidiel nastavení odstraňuje svetlomodrý systémový hover. Vybraná sekcia má tmavozelené pozadie a svetlý zelený text, ostatné sekcie svetlý text. Väčšie písmo, širšia navigácia, čitateľnejšie popisy, väčšie ovládacie prvky a vyhľadávacie pole s nápovedou. Ostatné funkcie sa nemenia. Potrebný praktický vizuálny test.
+
+## 1.9.7 – Animované hlavné menu a ikony
+Vektorové ikony v menu a bočnej navigácii nastavení, tri rýchle tlačidlá, zoskupené nástroje, zoom a rozbaľovacie podmenu. Fade a hover animácie rešpektujú nastavenia Windows. Google Lens, preklad a skupiny kariet zatiaľ nie sú implementované. Praktické testy zostávajú potrebné.

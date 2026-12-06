@@ -141,7 +141,7 @@ internal sealed partial class Browser
             nav.Children.Clear();
             foreach(var section in sections.Where(x=>string.IsNullOrWhiteSpace(search.Text)||x.Contains(search.Text.Trim(),StringComparison.CurrentCultureIgnoreCase))){
                 bool current=section==selected;
-                var label=new TextBlock{Text=(current?"▏ ":"   ")+section,TextWrapping=TextWrapping.Wrap,FontWeight=current?FontWeights.SemiBold:FontWeights.Normal};
+                var label=new DockPanel{LastChildFill=true};var icon=MenuIcon(SettingsIcon(section),current?B("#A2FF80"):Muted,20);icon.Margin=new Thickness(0,0,12,0);DockPanel.SetDock(icon,Dock.Left);label.Children.Add(icon);label.Children.Add(new TextBlock{Text=section,TextWrapping=TextWrapping.Wrap,FontWeight=current?FontWeights.SemiBold:FontWeights.Normal,VerticalAlignment=VerticalAlignment.Center});
                 var b=new Button{Content=label,Foreground=current?B("#A2FF80"):White,Background=current?B("#293E2B"):Bar,BorderThickness=new Thickness(0),Padding=new Thickness(12,10,12,10),MinHeight=44,HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,2,0,2),FontSize=16,Cursor=System.Windows.Input.Cursors.Hand,Template=SettingsButtonTemplate(current)};
                 string target=section;b.Click+=(_,_)=>ShowPage(target);nav.Children.Add(b);
             }
