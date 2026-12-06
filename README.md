@@ -88,3 +88,6 @@ Vektorové navigačné ikony, načítanie faviconu WebView2 aj po dokončení na
 
 ## 1.9.9 – O prehliadači
 Kompaktná stránka podľa Chrome: užší panel s logom WOLF, stavom aktualizácie, verziou, indikátorom kontroly a sťahovania, odkazmi na dokumentáciu, GitHub Issues, lokálne nastavenia súkromia a vydania. Samostatný blok informácií o projekte. Bez zmeny bezpečnostného mechanizmu aktualizácií. Praktický test potrebný.
+
+## 1.10.0 – odolnejšie aktualizácie
+Pri HTTP 403/429 sa ďalšie volania GitHub REST API odložia minimálne na hodinu podľa hlavičiek servera. Záložná kontrola verejného releases.atom overí prítomnosť inštalátora a kontrolného súčtu pred ponúknutím aktualizácie; SHA-256 kontrola ostáva. Krátka pamäťová cache znižuje opakované požiadavky v jednom procese. Ak zlyhá aj záložný zdroj, použi ručné stiahnutie v Releases. Bez uloženia tokenu do aplikácie. Praktický test HTTP 403 a záložného zdroja potrebný.

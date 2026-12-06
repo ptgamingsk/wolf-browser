@@ -4,6 +4,9 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using System.Net;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -14,7 +17,7 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,9,9);
+    static readonly Version InstalledVersion=new(1,10,0);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
@@ -32,12 +35,79 @@ internal sealed partial class Browser
         _=CheckForUpdates(false);
     }
     void StopUpdateCheck()=>updateTimer.Stop();
+    static DateTimeOffset apiRetryAfter=DateTimeOffset.MinValue;
+    static readonly SemaphoreSlim updateLookupLock=new(1,1);
+    static DateTimeOffset lastLookup=DateTimeOffset.MinValue;
+    static WolfRelease? cachedRelease;
     static async Task<WolfRelease?> FindUpdate()
     {
+        await updateLookupLock.WaitAsync();
+        try{
+            if(DateTimeOffset.UtcNow-lastLookup<TimeSpan.FromMinutes(2))return cachedRelease;
+            WolfRelease? result;
+            if(DateTimeOffset.UtcNow<apiRetryAfter)result=await FindUpdateFromFeed();
+            else result=await FindUpdateFromApi();
+            cachedRelease=result;lastLookup=DateTimeOffset.UtcNow;return result;
+        }finally{updateLookupLock.Release();}
+    }
+    static async Task<WolfRelease?> FindUpdateFromFeed()
+    {
+        using var request=new HttpRequestMessage(HttpMethod.Get,ReleaseRoot+".atom");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.0");
+        using var response=await UpdateHttp.SendAsync(request,HttpCompletionOption.ResponseHeadersRead);
+        if(!response.IsSuccessStatusCode)throw new IOException("Kontrola vydaní je dočasne nedostupná. Najnovší inštalátor nájdeš v Poznámkach k vydaniam.");
+        using var stream=await response.Content.ReadAsStreamAsync();
+        using var reader=XmlReader.Create(stream,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=1024*1024});
+        var doc=XDocument.Load(reader);
+        XNamespace atom="http://www.w3.org/2005/Atom";
+        if(doc.Root?.Name!=atom+"feed")throw new IOException("Neplatný zoznam vydaní.");
+        var candidates=new List<WolfRelease>();
+        bool recognized=false;
+        foreach(var entry in doc.Root.Elements(atom+"entry")){
+            foreach(var link in entry.Elements(atom+"link")){
+                var href=(string?)link.Attribute("href");
+                if(href==null||!href.StartsWith(ReleaseRoot+"/tag/",StringComparison.Ordinal))continue;
+                string tag=href[(ReleaseRoot.Length+5)..];
+                var m=Regex.Match(tag,@"^v(\d+\.\d+\.\d+)(?:-beta)?$");
+                if(!m.Success||!Version.TryParse(m.Groups[1].Value,out var version))continue;
+                recognized=true;
+                if(version>InstalledVersion)candidates.Add(new WolfRelease(version,tag,$"WOLF-Browser-Setup-{version.ToString(3)}-x64.exe",null));
+            }
+        }
+        if(!recognized)throw new IOException("Záložný zoznam vydaní neobsahuje rozpoznateľné verzie. Použi Poznámky k vydaniam.");
+        if(candidates.Count==0)return null;
+        // A feed entry alone does not establish that a release has an installer.
+        // Confirm both public assets before offering it; DownloadVerified still verifies SHA-256.
+        foreach(var release in candidates.OrderByDescending(x=>x.Version).Take(3)){
+            string prefix=ReleaseRoot+"/download/"+release.Tag+"/";
+            using var sums=await UpdateHttp.GetAsync(prefix+"SHA256SUMS.txt",HttpCompletionOption.ResponseHeadersRead);
+            if(sums.StatusCode==HttpStatusCode.NotFound)continue;
+            sums.EnsureSuccessStatusCode();
+            using var head=new HttpRequestMessage(HttpMethod.Head,prefix+release.FileName);
+            using var installer=await UpdateHttp.SendAsync(head,HttpCompletionOption.ResponseHeadersRead);
+            if(installer.StatusCode==HttpStatusCode.NotFound)continue;
+            installer.EnsureSuccessStatusCode();
+            return release;
+        }
+        throw new IOException("Nové vydanie ešte nemá dostupný overiteľný inštalátor. Skús neskôr alebo otvor Poznámky k vydaniam.");
+    }
+    static async Task<WolfRelease?> FindUpdateFromApi()
+    {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.9.9");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.0");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
+        if(response.StatusCode==HttpStatusCode.Forbidden||(int)response.StatusCode==429){
+            var now=DateTimeOffset.UtcNow;
+            apiRetryAfter=now.AddHours(1);
+            if(response.Headers.TryGetValues("X-RateLimit-Reset",out var reset)&&long.TryParse(reset.FirstOrDefault(),out var seconds)&&seconds>0&&seconds<253402300799L){
+                var until=DateTimeOffset.FromUnixTimeSeconds(seconds).AddSeconds(10);
+                if(until>apiRetryAfter)apiRetryAfter=until;
+            }
+            if(response.Headers.RetryAfter?.Date is{} date&&date>apiRetryAfter)apiRetryAfter=date;
+            if(response.Headers.RetryAfter?.Delta is{} delay&&delay>TimeSpan.Zero&&delay<TimeSpan.FromDays(7)&&now+delay>apiRetryAfter)apiRetryAfter=now+delay;
+            return await FindUpdateFromFeed();
+        }
         response.EnsureSuccessStatusCode();
         using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         WolfRelease? newest=null;
@@ -83,7 +153,7 @@ internal sealed partial class Browser
             if(closing)return;
             stagedInstaller=file;stagedRelease=release;
             SetUpdateState($"Verzia {release.Version} je stiahnutá a overená. Aktualizáciu dokončíš reštartovaním.");
-        }catch(Exception ex){if(!closing)SetUpdateState("Aktualizácia sa nepodarila: "+ex.Message);}
+        }catch(Exception ex){if(!closing)SetUpdateState("Aktualizácia sa nepodarila. "+ex.Message+" — Ručné stiahnutie: Poznámky k vydaniam.);}
         finally{checkingUpdates=false;if(!closing)UpdateStateChanged?.Invoke();}
     }
     async Task InstallStagedUpdate(Window owner)
