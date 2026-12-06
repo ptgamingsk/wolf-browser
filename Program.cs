@@ -60,7 +60,7 @@ internal sealed class Browser : Window
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(1,GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(36) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(138) });
-        var brand=new TextBlock { Text="◈  WOLF", Foreground=Green, FontSize=15, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(12,0,14,0) };
+        var brand=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(12,0,14,0), Background=Brushes.Transparent }; brand.Children.Add(WolfMark(26)); brand.Children.Add(new TextBlock { Text="WOLF", Foreground=Green, FontSize=15, FontWeight=FontWeights.Bold, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(7,0,0,0) });
         brand.MouseLeftButtonDown+=Drag; top.Children.Add(brand);
         var scroller=new ScrollViewer { Content=strip, HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden, VerticalScrollBarVisibility=ScrollBarVisibility.Disabled, VerticalAlignment=VerticalAlignment.Bottom, Height=37 };
         scroller.PreviewMouseWheel+=(_,e)=>{scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset-e.Delta);e.Handled=true;};
@@ -110,6 +110,16 @@ internal sealed class Browser : Window
         var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);
         b.Template=new ControlTemplate(typeof(Button)){VisualTree=frame};b.MouseEnter+=(_,_)=>b.Background=Hover;b.MouseLeave+=(_,_)=>b.Background=Brushes.Transparent;b.Click+=(_,_)=>action();return b;
     }
+    static Viewbox WolfMark(double size)
+    {
+        var canvas=new Canvas{Width=200,Height=170};
+        void Shape(string path,Brush fill,Brush? stroke=null){canvas.Children.Add(new System.Windows.Shapes.Path{Data=Geometry.Parse(path),Fill=fill,Stroke=stroke,StrokeThickness=stroke==null?0:4});}
+        Shape("M100 32 L25 8 39 76 20 64 44 123 100 165 156 123 180 64 161 76 175 8 Z",B("#27342F"),Green);
+        Shape("M40 75 L90 97 70 109 Z M160 75 L110 97 130 109 Z",Green);
+        Shape("M100 55 L78 129 100 152 122 129 Z",B("#45534D"));
+        Shape("M86 126 L114 126 100 140 Z",Ink);
+        return new Viewbox{Width=size,Height=size,Child=canvas,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+    }
     void ToggleMax(){if(WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(this);else SystemCommands.MaximizeWindow(this);}
     void Drag(object sender,MouseButtonEventArgs e){if(e.ClickCount==2){ToggleMax();return;}if(e.LeftButton==MouseButtonState.Pressed){try{DragMove();}catch(InvalidOperationException){}}}
     async Task AddTab(string? url=null)
@@ -119,7 +129,7 @@ internal sealed class Browser : Window
         t.Web.DefaultBackgroundColor=System.Drawing.Color.FromArgb(16,18,20);
         t.Header=new Border { Width=190,Height=36,CornerRadius=new CornerRadius(9,9,0,0),Margin=new Thickness(1,0,2,0),Padding=new Thickness(9,0,3,0),Cursor=Cursors.Hand };
         var row=new Grid();row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(22)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        row.Children.Add(new TextBlock{Text="◈",Foreground=Green,VerticalAlignment=VerticalAlignment.Center,FontSize=14});
+        row.Children.Add(WolfMark(16));
         t.Title=new TextBlock{Text="Nová karta",TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,Foreground=White,FontSize=12};
         Grid.SetColumn(t.Title,1);row.Children.Add(t.Title);
         var x=Btn("×","Zavrieť kartu",()=>CloseTab(t),26);x.FontSize=15;Grid.SetColumn(x,2);row.Children.Add(x);
