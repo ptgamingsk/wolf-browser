@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace WolfBrowser;
@@ -18,16 +19,17 @@ internal sealed partial class Browser
     bool memoryCheck;
     ContextMenu DarkMenu(FrameworkElement target)
     {
-        var menu=new ContextMenu{Background=Surface,Foreground=White,BorderBrush=Hover,PlacementTarget=target,Padding=new Thickness(5)};
-        var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.BackgroundProperty,Surface);border.SetValue(Border.BorderBrushProperty,Hover);border.SetValue(Border.BorderThicknessProperty,new Thickness(1));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));border.SetValue(Border.PaddingProperty,new Thickness(5));border.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
-        menu.Template=new ControlTemplate(typeof(ContextMenu)){VisualTree=border};return menu;
+        var menu=new ContextMenu{Background=Surface,Foreground=White,BorderBrush=Hover,PlacementTarget=target,Padding=new Thickness(7),MinWidth=248,MaxHeight=Math.Max(200,SystemParameters.WorkArea.Height-80)};
+        var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.BackgroundProperty,Surface);border.SetValue(Border.BorderBrushProperty,Hover);border.SetValue(Border.BorderThicknessProperty,new Thickness(1));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));border.SetValue(Border.PaddingProperty,new Thickness(7));var scroll=new FrameworkElementFactory(typeof(ScrollViewer));scroll.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty,ScrollBarVisibility.Auto);scroll.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty,ScrollBarVisibility.Disabled);scroll.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));border.AppendChild(scroll);
+        menu.Template=new ControlTemplate(typeof(ContextMenu)){VisualTree=border};menu.Opened+=(_,_)=>{if(SystemParameters.MenuAnimation)menu.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(130)){FillBehavior=FillBehavior.Stop});};return menu;
     }
     MenuItem DarkItem(string text)
     {
-        var item=new MenuItem{Header=text,Foreground=White,Background=Surface,Padding=new Thickness(12,8,12,8)};
-        var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(4));frame.SetValue(Border.PaddingProperty,new Thickness(12,8,12,8));frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
+        var header=new StackPanel{Orientation=Orientation.Horizontal};header.Children.Add(new TextBlock{Text=MenuGlyph(text),Foreground=Green,FontFamily=new FontFamily("Segoe UI Symbol"),FontSize=15,Width=28,VerticalAlignment=VerticalAlignment.Center});header.Children.Add(new TextBlock{Text=text,Foreground=White,FontSize=13,VerticalAlignment=VerticalAlignment.Center});
+        var item=new MenuItem{Header=header,Foreground=White,Background=B("#272D30"),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,2,0,2),MinHeight=36};
+        var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));frame.SetValue(Border.PaddingProperty,new Thickness(12,8,12,8));frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
         var label=new FrameworkElementFactory(typeof(ContentPresenter));label.SetValue(ContentPresenter.ContentSourceProperty,"Header");frame.AppendChild(label);
-        var template=new ControlTemplate(typeof(MenuItem)){VisualTree=frame};var hover=new Trigger{Property=MenuItem.IsHighlightedProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,Hover));template.Triggers.Add(hover);item.Template=template;return item;
+        var template=new ControlTemplate(typeof(MenuItem)){VisualTree=frame};var hover=new Trigger{Property=MenuItem.IsHighlightedProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,B("#394B39")));template.Triggers.Add(hover);item.Template=template;item.PreviewMouseLeftButtonDown+=(_,_)=>{if(SystemParameters.MenuAnimation)item.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0.7,1,TimeSpan.FromMilliseconds(110)){FillBehavior=FillBehavior.Stop});};return item;
     }
     void OpenPrivate()
     {

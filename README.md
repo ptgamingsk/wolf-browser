@@ -1,15 +1,15 @@
-# WOLF Browser 1.8.1 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.8.2 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Verejná testovacia verzia
-Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.1-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
+Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.8.2-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
 
 ## Inštalátor Windows
-V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.1-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.1-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.8.2-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.8.2-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.1-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.8.2-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
 Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
@@ -46,3 +46,6 @@ Opravy zostavenia 1.7.0 (WebView2 FindOptions a typ veľkosti sťahovania). Po v
 
 ## 1.8.1 – Animácie okna
 Natívny štýl okna s vlastnou lištou WindowChrome umožňuje systémové animácie minimalizovania a obnovenia, pokiaľ sú povolené v nastaveniach Windows. Vyžaduje praktický test na Windows 11 vrátane maximalizácie, Snap a zachovania vlastnej lišty.
+
+## 1.8.2 – okná, karty a menu
+Tlačidlo + za poslednou kartou, systémové presúvanie okna za prázdnu hornú lištu, nové okno (Ctrl+N pri zameraní WPF) a vytiahnutie karty mimo lišty alebo cez kontextové menu. Presun vytvára nové okno v samostatnom procese a znova načíta URL; nejde o prenos živej relácie, formulárov či videa. Pri bežných oknách zostáva zdieľané úložisko profilu; posledné zatvorené okno môže prepísať uloženú reláciu. Súkromné okno zostáva súkromné, ale má samostatné dočasné úložisko. V menu sú ikonky, zaoblené bloky, zvýraznenie a jemná animácia podľa nastavenia Windows. Praktické testy drag/drop, zobrazenia menu a minimalizácie sú stále potrebné.

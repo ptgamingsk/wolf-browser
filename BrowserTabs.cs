@@ -16,14 +16,15 @@ internal sealed partial class Browser
     void ConfigureTab(Tab t)
     {
         Point start=new();bool pressed=false;
-        t.Header.MouseLeftButtonDown+=(_,e)=>{Select(t);start=e.GetPosition(t.Header);pressed=true;};
-        t.Header.MouseLeftButtonUp+=(_,_)=>pressed=false;
+        t.Header.MouseLeftButtonDown+=(_,e)=>{if(IsOnElement(t.CloseButton,e))return;Select(t);start=e.GetPosition(t.Header);pressed=true;t.Header.CaptureMouse();e.Handled=true;};
+        t.Header.MouseLeftButtonUp+=(_,_)=>{pressed=false;if(t.Header.IsMouseCaptured)t.Header.ReleaseMouseCapture();};
+        t.Header.LostMouseCapture+=(_,_)=>pressed=false;
         t.Header.MouseLeave+=(_,_)=>{if(Mouse.LeftButton!=MouseButtonState.Pressed)pressed=false;};
         t.Header.MouseMove+=(_,e)=>{
             if(!pressed||e.LeftButton!=MouseButtonState.Pressed){pressed=false;return;}
             var pt=e.GetPosition(t.Header);
             if(Math.Abs(pt.X-start.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(pt.Y-start.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-            pressed=false;int index=tabs.IndexOf(t);if(index>=0)DragDrop.DoDragDrop(t.Header,new DataObject(tabDragFormat,index.ToString()),DragDropEffects.Move);
+            pressed=false;if(t.Header.IsMouseCaptured)t.Header.ReleaseMouseCapture();int index=tabs.IndexOf(t);if(index>=0)DragOrDetach(t,index);
         };
         t.Header.AllowDrop=true;
         t.Header.DragOver+=(_,e)=>{e.Effects=DragDropEffects.None;if(e.Data.GetDataPresent(tabDragFormat)&&int.TryParse(e.Data.GetData(tabDragFormat) as string,out int i)&&i>=0&&i<tabs.Count&&tabs[i].Pinned==t.Pinned)e.Effects=DragDropEffects.Move;e.Handled=true;};
@@ -42,6 +43,7 @@ internal sealed partial class Browser
         Item("Nová karta",()=>_=AddTab());
         Item(t.Initialized&&t.Web.CoreWebView2.IsMuted?"Zapnúť zvuk karty":"Stíšiť kartu",()=>ToggleMute(t));
         Item("Duplikovať kartu",()=>_=AddTab(t.IsHome?null:t.PendingUrl));
+        Item("Presunúť kartu do nového okna",()=>DetachTab(t));
         Item(t.Pinned?"Odopnúť kartu":"Pripnúť kartu",()=>TogglePinned(t));
         Item("Obnoviť zatvorenú kartu",ReopenTab);
         Item("Zavrieť kartu",()=>CloseTab(t));
@@ -140,7 +142,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.8.1  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.8.2  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}
