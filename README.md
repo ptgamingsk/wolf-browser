@@ -85,3 +85,6 @@ Vektorové ikony v menu a bočnej navigácii nastavení, tri rýchle tlačidlá,
 
 ## 1.9.8 – Ikony hornej lišty a webov
 Vektorové navigačné ikony, načítanie faviconu WebView2 aj po dokončení navigácie, krátke opakovanie, pamäťová cache a neutrálna ikona webu pri nedostupnom favicone. Vlčie logo zostáva pre značku a interné stránky. Bez externých služieb faviconov. Praktický test potrebný.
+
+## 1.9.9 – O prehliadači
+Kompaktná stránka podľa Chrome: užší panel s logom WOLF, stavom aktualizácie, verziou, indikátorom kontroly a sťahovania, odkazmi na dokumentáciu, GitHub Issues, lokálne nastavenia súkromia a vydania. Samostatný blok informácií o projekte. Bez zmeny bezpečnostného mechanizmu aktualizácií. Praktický test potrebný.
