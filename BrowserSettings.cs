@@ -106,7 +106,8 @@ internal sealed partial class Browser
                     Option(Card("Obnovenie relácie"),"Obnoviť naposledy otvorené karty",preferences.RestoreTabs,v=>{preferences=preferences with{RestoreTabs=v};if(!v)try{File.Delete(Path.Combine(folder,"session.json"));}catch{};});break;
                 case "Jazyk":
                     Heading(section,"Jazyk rozhrania prehliadača.");
-                    Card("Slovenčina","Rozhranie WOLF je zatiaľ iba v slovenčine. Zmena jazyka webových stránok závisí od jednotlivých webov.");break;
+                    Card("Slovenčina","Rozhranie WOLF je zatiaľ iba v slovenčine. Zmena jazyka webových stránok závisí od jednotlivých webov.");
+                    LinkButton(Card("WOLF Preklad","Predvolený cieľový jazyk a pravidlá pre verejné stránky."),"Nastavenia prekladu",()=>OpenTool(ShowTranslatePreferences));break;
                 case "Stiahnuté súbory":
                     Heading(section,"Prehľad sťahovaní aktuálneho okna.");
                     LinkButton(Card("Správca sťahovaní"),"Zobraziť stiahnuté súbory",()=>OpenTool(ShowDownloads));break;

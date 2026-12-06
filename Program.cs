@@ -52,6 +52,7 @@ internal sealed partial class Browser : Window
         public TextBlock Title = new();
         public bool Closed, Initialized, Pinned, IsHome=true;
         public string? PendingUrl;
+        public string? TranslateOriginal, TranslateOriginalLanguage, TranslateResultLanguage;
         public DateTime LastSelected=DateTime.UtcNow;
         public Grid HomePanel = new();
         public Grid? SettingsPanel;
@@ -70,7 +71,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.11.6 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.7 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -181,7 +182,7 @@ internal sealed partial class Browser : Window
             if(t.Closed||closing){t.Web.Dispose();return;}
             var core=t.Web.CoreWebView2;
             core.Profile.IsPasswordAutosaveEnabled=!privateMode&&preferences.SavePasswords;core.Profile.IsGeneralAutofillEnabled=!privateMode&&preferences.Autofill;
-            ApplyPrivacy(core);core.DownloadStarting+=(_,e)=>TrackDownload(e.DownloadOperation);
+            ApplyPrivacy(core);AttachTranslateContextMenu(t,core);core.DownloadStarting+=(_,e)=>TrackDownload(e.DownloadOperation);
             // WebView2 WPF forwards accelerator input to routed PreviewKeyDown; handled by OnKey.
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(_,e)=>{if(!Allowed(e.Uri)&&e.Uri!="about:blank"){e.Cancel=true;if(active==t)Title="WOLF Browser | Nepodporovaná adresa";return;}if(Allowed(e.Uri)){t.PendingUrl=e.Uri;SetHome(t,false);}};
