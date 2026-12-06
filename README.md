@@ -97,3 +97,6 @@ Opravený nezatvorený text v hlásení aktualizácie 1.10.0. Profilové tlačid
 
 ## 1.10.2 – Aktualizácie pri štarte
 Pri bežnom štarte nainštalovaného WOLF Browsera bez ďalších bežiacich procesov a bez otvorenia externej URL sa pred obnovením kariet zobrazí kontrola aktualizácií. Nové vydanie sa automaticky stiahne alebo opätovne použije po kontrole SHA-256, potom sa ponúkne potvrdenie inštalácie. Používateľ môže pokračovať bez aktualizácie; prebiehajúce sťahovanie nespustí reštart bez jeho potvrdenia. Relácia sa pri ukončení pred otvorením kariet neprepíše. Pri ďalšom okne, externom odkaze alebo ZIP verzii sa použije bežná kontrola na pozadí. Bez digitálneho podpisu nie je bezobslužná inštalácia povolená. Praktický test potrebný.
+
+## 1.10.3 – Aktualizácie na pozadí
+Odstránený blokujúci štartovací dialóg. Nová verzia sa kontroluje a sťahuje na pozadí, tlačidlo Aktualizovať sa zobrazí v hornej lište po overení SHA-256. Po výslovnom potvrdení možno aktualizovať a reštartovať alebo nainštalovať pri zatvorení aktuálneho jediného okna. Nepodpísané vydania sa nespúšťajú bez potvrdenia. Kontrolujú sa obe zobrazenia registra HKCU, používa sa existujúca inštalačná cesta a log inštalácie v priečinku Updates. Inštalátor nezatvára ďalšie aplikácie. Praktický test a identifikácia konkrétnej používateľskej chyby zostávajú potrebné.

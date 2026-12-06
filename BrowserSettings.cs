@@ -137,6 +137,7 @@ internal sealed partial class Browser
                     var ver=Detail($"Verzia {InstalledVersion} (verejná beta) (64-bitová)",13);ver.Foreground=Muted;updateText.Children.Add(ver);
                     var check=SettingsAction("Skontrolovať aktualizácie",()=>_=CheckForUpdates(true));check.FontSize=13;check.MinHeight=32;check.Padding=new Thickness(12,5,12,5);check.HorizontalAlignment=HorizontalAlignment.Left;updateText.Children.Add(check);
                     var restart=SettingsAction("Aktualizovať a znova spustiť",()=>_=InstallStagedUpdate(this));restart.FontSize=13;restart.MinHeight=34;restart.Padding=new Thickness(12,5,12,5);restart.HorizontalAlignment=HorizontalAlignment.Left;updateText.Children.Add(restart);
+                    var atExit=SettingsAction("Aktualizovať pri zatvorení",ScheduleUpdateOnExit);atExit.MinHeight=32;atExit.FontSize=13;atExit.HorizontalAlignment=HorizontalAlignment.Left;updateText.Children.Add(atExit);
                     var progress=new ProgressBar{Height=3,IsIndeterminate=true,Foreground=Green,Background=Hover,Margin=new Thickness(0,10,0,0)};updateText.Children.Add(progress);
                     about.Children.Add(updatePanel);Rule();
                     refreshAbout=()=>{
@@ -145,7 +146,7 @@ internal sealed partial class Browser
                         bool error=updateState.Contains("nepodarila",StringComparison.OrdinalIgnoreCase);
                         bool current=updateState=="WOLF Browser je aktuálny.";
                         stateIcon.Content=MenuIcon(busy?"sync":error?"info":current?"shield":stagedInstaller!=null?"download":"info",error?B("#FFAD80"):current||stagedInstaller!=null?Green:Muted,21);
-                        check.IsEnabled=!busy;restart.Visibility=stagedInstaller!=null?Visibility.Visible:Visibility.Collapsed;restart.IsEnabled=!busy;progress.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
+                        check.IsEnabled=!busy;restart.Visibility=stagedInstaller!=null?Visibility.Visible:Visibility.Collapsed;restart.IsEnabled=!busy;atExit.Visibility=stagedInstaller!=null&&!installOnClose?Visibility.Visible:Visibility.Collapsed;atExit.IsEnabled=!busy;progress.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
                     };
                     refreshAbout();
                     void AboutLink(string label,Action action,bool external=false){
@@ -161,7 +162,7 @@ internal sealed partial class Browser
                     copyright.Children.Add(Detail("WOLF Browser • PTGamingSK WOLF EDITION",15));
                     copyright.Children.Add(Detail("© 2026 PTGamingSK. Verejná testovacia verzia.",13));
                     var technology=Detail("WOLF Browser používa Microsoft Edge WebView2 a WPF. Prehliadač zatiaľ neprešiel bezpečnostným auditom.",13);technology.Foreground=Muted;technology.Margin=new Thickness(0,9,0,0);copyright.Children.Add(technology);
-                    var updateNote=Detail("WOLF pri bežnom spustení skontroluje aktualizácie ešte pred otvorením kariet a potom každých 30 minút. Aktualizáciu stiahne a overí automaticky. Inštalátor zatiaľ nie je digitálne podpísaný; inštaláciu musíš potvrdiť.",13);updateNote.Foreground=Muted;updateNote.Margin=new Thickness(0,8,0,0);copyright.Children.Add(updateNote);
+                    var updateNote=Detail("WOLF kontroluje a sťahuje aktualizácie na pozadí pri spustení a potom každých 30 minút. Novú verziu môžeš použiť po reštarte alebo po potvrdení inštalácie pri zatvorení. Inštalátor zatiaľ nie je digitálne podpísaný.",13);updateNote.Foreground=Muted;updateNote.Margin=new Thickness(0,8,0,0);copyright.Children.Add(updateNote);
                     page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(10),Padding=new Thickness(20,16,20,16),Child=copyright});
                     if(stagedInstaller==null&&!checkingUpdates&&!installingUpdate)_=CheckForUpdates(true);break;
             }

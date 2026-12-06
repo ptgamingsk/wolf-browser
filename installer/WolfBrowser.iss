@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "1.10.2"
+#define AppVersion "1.10.3"
 #define AppExe "WOLF Browser.exe"
 
 [Setup]
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 OutputDir=..\installer-output
-OutputBaseFilename=WOLF-Browser-Setup-1.10.2-x64
+OutputBaseFilename=WOLF-Browser-Setup-1.10.3-x64
 SetupIconFile=..\wolf.ico
 UninstallDisplayIcon={app}\{#AppExe}
 WizardStyle=modern
@@ -25,7 +25,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.10.2.0
+VersionInfoVersion=1.10.3.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -45,7 +45,7 @@ Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\{#AppExe}"; Tasks: desktopi
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent
 
-Filename: "{app}\{#AppExe}"; Parameters: "{code:WolfRestartArgs}"; Flags: nowait skipifnotsilent; Check: IsWolfUpdate
+Filename: "{app}\{#AppExe}"; Parameters: "{code:WolfRestartArgs}"; Flags: nowait skipifnotsilent; Check: ShouldWolfRestart
 
 [Code]
 function OpenProcess(Access: LongWord; Inherit: Boolean; Pid: LongWord): THandle;
@@ -58,6 +58,11 @@ function CloseHandle(Handle: THandle): Boolean;
 function IsWolfUpdate(): Boolean;
 begin
   Result := ExpandConstant('{param:WOLFUPDATE|0}') = '1';
+end;
+
+function ShouldWolfRestart(): Boolean;
+begin
+  Result := IsWolfUpdate() and (ExpandConstant('{param:WOLFRESTART|1}') = '1');
 end;
 
 function WolfRestartArgs(Param: String): String;

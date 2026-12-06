@@ -17,17 +17,19 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,10,2);
+    static readonly Version InstalledVersion=new(1,10,3);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
-    bool checkingUpdates,installingUpdate;
+    bool checkingUpdates,installingUpdate,installOnClose,installExitStarted;
+    Button? updateButton;
     string updateState="Kontrola ešte neprebehla.";
     string? stagedInstaller,stagedHash;
     WolfRelease? stagedRelease;
     event Action? UpdateStateChanged;
     sealed record WolfRelease(Version Version,string Tag,string FileName,string? Digest);
-    void SetUpdateState(string state){updateState=state;UpdateStateChanged?.Invoke();}
+    void SetUpdateState(string state){updateState=state;RefreshUpdateButton();UpdateStateChanged?.Invoke();}
+    void RefreshUpdateButton(){if(updateButton!=null){updateButton.Visibility=!privateMode&&stagedRelease!=null&&stagedInstaller!=null?Visibility.Visible:Visibility.Collapsed;updateButton.Content=installOnClose?"Pripravené":"Aktualizovať";updateButton.IsEnabled=!installingUpdate;}}
     void StartUpdateCheck(bool immediate=true)
     {
         updateTimer.Tick+=(_,_)=>_ = CheckForUpdates(false);
@@ -35,40 +37,6 @@ internal sealed partial class Browser
         if(immediate)_=CheckForUpdates(false);
     }
     void StopUpdateCheck()=>updateTimer.Stop();
-    // Run before restoring a browsing session. Closing the prompt lets browsing start;
-    // a download already in progress may finish in this process, but never restarts it.
-    async Task CheckUpdateAtStartup()
-    {
-        if(closing||privateMode)return;
-        var d=Dialog("WOLF Browser – spustenie",540,290);
-        d.ResizeMode=ResizeMode.NoResize;
-        var panel=new StackPanel{Margin=new Thickness(24)};
-        d.Content=panel;
-        var heading=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,14)};
-        heading.Children.Add(WolfMark(38));
-        var title=Detail("WOLF Browser",25);title.Foreground=Green;title.VerticalAlignment=VerticalAlignment.Center;title.Margin=new Thickness(12,0,0,0);heading.Children.Add(title);panel.Children.Add(heading);
-        var label=Detail("Kontrolujem aktualizácie pred otvorením kariet…",15);label.Margin=new Thickness(0,0,0,12);panel.Children.Add(label);
-        var progress=new ProgressBar{Height=5,IsIndeterminate=true,Foreground=Green,Background=Hover};panel.Children.Add(progress);
-        var hint=Detail("Ak je dostupná nová verzia, WOLF ju automaticky stiahne a overí. Inštalátor zatiaľ vyžaduje potvrdenie.",13);hint.Foreground=Muted;hint.Margin=new Thickness(0,12,0,8);panel.Children.Add(hint);
-        var skip=SettingsAction("Pokračovať do prehliadača",()=>d.Close());panel.Children.Add(skip);
-        void Refresh(){label.Text=updateState;skip.IsEnabled=!installingUpdate;}
-        UpdateStateChanged+=Refresh;
-        bool startedCheck=false;
-        d.Closed+=(_,_)=>UpdateStateChanged-=Refresh;
-        d.Closing+=(_,e)=>{if(installingUpdate)e.Cancel=true;};
-        d.Loaded+=async (_,_)=>{
-            if(startedCheck)return;startedCheck=true;
-            await CheckForUpdates(false);
-            if(!d.IsVisible||closing)return;
-            if(stagedRelease!=null&&stagedInstaller!=null&&!checkingUpdates){
-                await InstallStagedUpdate(d);
-            }
-            if(d.IsVisible&&!closing)d.Close();
-        };
-        d.ShowDialog();
-        await Task.CompletedTask;
-    }
-
     static DateTimeOffset apiRetryAfter=DateTimeOffset.MinValue;
     static readonly SemaphoreSlim updateLookupLock=new(1,1);
     static DateTimeOffset lastLookup=DateTimeOffset.MinValue;
@@ -87,7 +55,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromFeed()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,ReleaseRoot+".atom");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.2");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.3");
         using var response=await UpdateHttp.SendAsync(request,HttpCompletionOption.ResponseHeadersRead);
         if(!response.IsSuccessStatusCode)throw new IOException("Kontrola vydaní je dočasne nedostupná. Najnovší inštalátor nájdeš v Poznámkach k vydaniam.");
         using var stream=await response.Content.ReadAsStreamAsync();
@@ -128,7 +96,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdateFromApi()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.2");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.10.3");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
         if(response.StatusCode==HttpStatusCode.Forbidden||(int)response.StatusCode==429){
@@ -172,11 +140,11 @@ internal sealed partial class Browser
         try{
             var release=await FindUpdate();
             if(closing)return;
-            if(release==null){stagedRelease=null;stagedInstaller=null;stagedHash=null;SetUpdateState("WOLF Browser je aktuálny.");return;}
+            if(release==null){stagedRelease=null;stagedInstaller=null;stagedHash=null;installOnClose=false;SetUpdateState("WOLF Browser je aktuálny.");return;}
             if(stagedRelease?.Version==release.Version&&stagedInstaller!=null&&File.Exists(stagedInstaller)){
                 SetUpdateState($"Verzia {release.Version} je pripravená. Aktualizáciu dokončíš reštartovaním.");return;
             }
-            stagedRelease=null;stagedInstaller=null;stagedHash=null;
+            stagedRelease=null;stagedInstaller=null;stagedHash=null;installOnClose=false;
             string cache=Path.Combine(BaseFolder,"Updates","v"+release.Version.ToString(3));Directory.CreateDirectory(cache);
             string file=Path.Combine(cache,release.FileName);
             SetUpdateState($"Sťahujem aktualizáciu {release.Version}…");
@@ -188,25 +156,61 @@ internal sealed partial class Browser
             stagedInstaller=file;stagedRelease=release;
             SetUpdateState($"Verzia {release.Version} je stiahnutá a overená. Aktualizáciu dokončíš reštartovaním.");
         }catch(Exception ex){if(!closing)SetUpdateState("Aktualizácia sa nepodarila. "+ex.Message+" — Ručné stiahnutie: Poznámky k vydaniam.");}
-        finally{checkingUpdates=false;if(!closing)UpdateStateChanged?.Invoke();}
+        finally{checkingUpdates=false;if(!closing){RefreshUpdateButton();UpdateStateChanged?.Invoke();}}
+    }
+    bool ConfirmUpdate(Window owner,string action)
+    {
+        if(stagedRelease==null)return false;
+        return MessageBox.Show(owner,$"{action} WOLF Browser {stagedRelease.Version}? Ulož rozpracované formuláre. Inštalátor zatiaľ nie je digitálne podpísaný. Pokračuj iba ak dôveruješ vydavateľovi; neobchádzaj bezpečnostné upozornenia Windows.","WOLF Update",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes;
+    }
+    void ScheduleUpdateOnExit()
+    {
+        if(installingUpdate||checkingUpdates||stagedRelease==null||stagedInstaller==null)return;
+        if(!CanInstallHere(out var reason)){SetUpdateState(reason);return;}
+        if(!ConfirmUpdate(this,"Nainštalovať pri zatvorení"))return;
+        installOnClose=true;SetUpdateState("Aktualizácia je pripravená. Nainštaluje sa pri zatvorení prehliadača.");
+    }
+    bool TryInstallOnExit(CancelEventArgs e)
+    {
+        if(installExitStarted||!installOnClose||stagedRelease==null||stagedInstaller==null)return false;
+        if(checkingUpdates||!CanInstallHere(out _)){
+            // Never prevent ordinary exit, terminate other processes, or interrupt downloads.
+            installOnClose=false;return false;
+        }
+        e.Cancel=true;installExitStarted=true;
+        Dispatcher.BeginInvoke(new Action(async ()=>{
+            try{await InstallVerifiedUpdate(false);}
+            finally{installExitStarted=false;}
+        }));
+        return true;
     }
     async Task InstallStagedUpdate(Window owner)
     {
         if(installingUpdate||checkingUpdates||closing||stagedRelease==null||stagedInstaller==null||stagedHash==null)return;
         if(!CanInstallHere(out var reason)){SetUpdateState(reason);return;}
-        if(MessageBox.Show(owner,$"Nainštalovať WOLF Browser {stagedRelease.Version} a znova ho spustiť? Ulož rozpracované formuláre. Inštalátor nie je digitálne podpísaný. Pokračuj iba ak dôveruješ vydavateľovi; neobchádzaj bezpečnostné upozornenia Windows.","WOLF Update",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
-        installingUpdate=true;SetUpdateState("Overujem inštalátor pred reštartom…");
+        if(!ConfirmUpdate(owner,"Aktualizovať a znova spustiť"))return;
+        await InstallVerifiedUpdate(true);
+    }
+    async Task InstallVerifiedUpdate(bool restart)
+    {
+        if(installingUpdate||checkingUpdates||closing||stagedInstaller==null||stagedHash==null)return;
+        installingUpdate=true;installOnClose=false;SetUpdateState("Overujem inštalátor…");
         try{
             string file=stagedInstaller;string hash;
             using(var input=File.OpenRead(file))hash=Convert.ToHexString(await SHA256.HashDataAsync(input));
             if(!string.Equals(hash,stagedHash,StringComparison.OrdinalIgnoreCase))throw new IOException("Kontrolný súčet sa zmenil. Zopakuj kontrolu aktualizácie.");
-            if(!CanInstallHere(out reason))throw new InvalidOperationException(reason);
+            if(!CanInstallHere(out var reason))throw new InvalidOperationException(reason);
+            string dir=Path.GetDirectoryName(Environment.ProcessPath!)!;
+            string log=Path.Combine(BaseFolder,"Updates","installation.log");
             var info=new ProcessStartInfo(file){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)!};
-            info.Arguments="/SILENT /NORESTART /NORESTARTAPPLICATIONS /WOLFUPDATE=1 /WOLFWAITPID="+Environment.ProcessId+(profileId==null?"":" /WOLFPROFILE="+profileId);
+            info.Arguments="/SILENT /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /WOLFUPDATE=1 /WOLFWAITPID="+Environment.ProcessId+" /WOLFRESTART="+(restart?"1":"0")+" /DIR=\""+dir+"\" /LOG=\""+log+"\""+(profileId==null?"":" /WOLFPROFILE="+profileId);
             using var installer=Process.Start(info)??throw new InvalidOperationException("Inštalátor sa nepodarilo spustiť.");
-            installingUpdate=false;if(tabs.Count==0)skipSessionSave=true;if(owner!=this)owner.Close();Close();
-        }catch(Exception ex){if(!closing)SetUpdateState("Inštalácia sa nepodarila: "+ex.Message);}
-        finally{installingUpdate=false;if(!closing)UpdateStateChanged?.Invoke();}
+            if(tabs.Count==0)skipSessionSave=true;
+            Close();
+        }catch(Exception ex){
+            if(!closing){SetUpdateState("Inštalácia sa nepodarila: "+ex.Message);MessageBox.Show(this,"Inštalácia sa nepodarila: "+ex.Message+"\nMôžeš pokračovať v prehliadaní alebo použiť ručný inštalátor.","WOLF Update");}
+        }
+        finally{installingUpdate=false;if(!closing){RefreshUpdateButton();UpdateStateChanged?.Invoke();}}
     }
     bool CanInstallHere(out string reason)
     {
@@ -214,9 +218,16 @@ internal sealed partial class Browser
         if(privateMode){reason="Aktualizuj z bežného okna.";return false;}
         try{
             string? exe=Environment.ProcessPath;
-            using var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PTGamingSK.WOLF.Browser_is1");
-            string? dir=key?.GetValue("InstallLocation") as string;
-            if(string.IsNullOrWhiteSpace(dir)||exe==null||!string.Equals(Path.GetFullPath(exe),Path.GetFullPath(Path.Combine(dir,"WOLF Browser.exe")),StringComparison.OrdinalIgnoreCase)){reason="Automatická inštalácia je dostupná iba pre nainštalovaný WOLF Browser. Pre ZIP verziu použi ručný inštalátor.";return false;}
+            bool installed=false;
+            if(exe!=null)
+                foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32})
+                {
+                    using var hive=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,view);
+                    using var key=hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\PTGamingSK.WOLF.Browser_is1");
+                    string? dir=key?.GetValue("InstallLocation") as string;
+                    if(!string.IsNullOrWhiteSpace(dir)&&string.Equals(Path.GetFullPath(exe),Path.GetFullPath(Path.Combine(dir.Trim().Trim('"'),"WOLF Browser.exe")),StringComparison.OrdinalIgnoreCase)){installed=true;break;}
+                }
+            if(!installed){reason="WOLF sa nespúšťa z registrovaného umiestnenia inštalácie. Použi inštalátor z Poznámok k vydaniam a potom spusti WOLF zo Štartu.";return false;}
             var processes=Process.GetProcessesByName("WOLF Browser");
             try{if(processes.Any(x=>x.Id!=Environment.ProcessId)){reason="Najprv zavri ostatné okná a profily WOLF Browser.";return false;}}finally{foreach(var proc in processes)proc.Dispose();}
             if(downloads.Any(x=>{try{return x.State==Microsoft.Web.WebView2.Core.CoreWebView2DownloadState.InProgress;}catch{return false;}})){reason="Najprv dokonči alebo zruš prebiehajúce sťahovania.";return false;}
