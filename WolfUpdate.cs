@@ -14,7 +14,7 @@ namespace WolfBrowser;
 
 internal sealed partial class Browser
 {
-    static readonly Version InstalledVersion=new(1,9,3);
+    static readonly Version InstalledVersion=new(1,9,4);
     const string ReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases";
     static readonly HttpClient UpdateHttp=new(){Timeout=TimeSpan.FromSeconds(35)};
     readonly DispatcherTimer updateTimer=new(){Interval=TimeSpan.FromMinutes(30)};
@@ -35,7 +35,7 @@ internal sealed partial class Browser
     static async Task<WolfRelease?> FindUpdate()
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/ptgamingsk/wolf-browser/releases?per_page=30");
-        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.9.3");
+        request.Headers.UserAgent.ParseAdd("WOLF-Browser/1.9.4");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await UpdateHttp.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -100,7 +100,7 @@ internal sealed partial class Browser
             var info=new ProcessStartInfo(file){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)!};
             info.Arguments="/SILENT /NORESTART /NORESTARTAPPLICATIONS /WOLFUPDATE=1 /WOLFWAITPID="+Environment.ProcessId+(profileId==null?"":" /WOLFPROFILE="+profileId);
             using var installer=Process.Start(info)??throw new InvalidOperationException("Inštalátor sa nepodarilo spustiť.");
-            installingUpdate=false;owner.Close();Close();
+            installingUpdate=false;if(owner!=this)owner.Close();Close();
         }catch(Exception ex){if(!closing)SetUpdateState("Inštalácia sa nepodarila: "+ex.Message);}
         finally{installingUpdate=false;if(!closing)UpdateStateChanged?.Invoke();}
     }

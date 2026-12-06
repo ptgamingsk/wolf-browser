@@ -67,7 +67,7 @@ internal sealed partial class Browser
         QueryContinueDragEventHandler handler=(_,e)=>{if(e.EscapePressed)escaped=true;else if((e.KeyStates&DragDropKeyStates.LeftMouseButton)==0)released=true;};
         t.Header.QueryContinueDrag+=handler;
         DragDropEffects result;
-        try{var data=new DataObject(tabDragFormat,index.ToString());if(!privateMode)data.SetData(SharedTabFormat,JsonSerializer.Serialize(new TransferTab(t.IsHome?null:t.PendingUrl,t.Pinned)));result=DragDrop.DoDragDrop(t.Header,data,DragDropEffects.Move);}
+        try{var data=new DataObject(tabDragFormat,index.ToString());if(!privateMode&&t.SettingsPanel==null)data.SetData(SharedTabFormat,JsonSerializer.Serialize(new TransferTab(t.IsHome?null:t.PendingUrl,t.Pinned)));result=DragDrop.DoDragDrop(t.Header,data,DragDropEffects.Move);}
         finally{t.Header.QueryContinueDrag-=handler;}
         if(result==DragDropEffects.Move&&!localTabDrop&&!privateMode&&!escaped&&!t.Closed&&!closing){FinishMovedTab(t);return;}
         if(result!=DragDropEffects.None||escaped||!released||t.Closed||closing||!GetCursorPos(out var cursor))return;
@@ -89,7 +89,7 @@ internal sealed partial class Browser
     }
     void DetachTab(Tab t)
     {
-        if(t.Closed||closing)return;
+        if(t.Closed||closing||t.SettingsPanel!=null)return;
         if(OpenWindow(t.IsHome?null:t.PendingUrl))FinishMovedTab(t);
     }
     static string MenuGlyph(string text)

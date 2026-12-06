@@ -70,3 +70,6 @@ Vyhľadávanie otvorených kariet aktuálneho okna cez šípku alebo Ctrl+Shift+
 
 ## 1.9.3 – Inteligentný adresný riadok
 Lokálne návrhy z otvorených kariet aktuálneho okna, záložiek a histórie. @tabs, @bookmarks, @history (posledné dve mimo súkromných okien), výber šípkami a Enter, Alt+Enter, Ctrl+Enter pre jednoduchý názov domény. Ctrl+P tlač, F12 a Ctrl+Shift+I/J vývojárske nástroje, Alt+F/E menu, Ctrl+Shift+M profily. Návrhy sa negenerujú na externom serveri a neodosielajú rozpísaný text. Nie je to úplná implementácia Chrome Omniboxu, cloudovej synchronizácie ani jeho rozšírení. Praktické testy zostávajú potrebné.
+
+## 1.9.4 – Nastavenia vo vlastnej karte
+Nastavenia a O prehliadači sú natívnou internou kartou wolf://settings, nie webovou stránkou ani samostatným oknom. Menu znovu použije existujúcu kartu; z nej možno prejsť na bežnú adresu. Interná karta sa nepresúva do iného procesu a pri obnove relácie sa nahradí domovskou kartou. Pokročilé existujúce nástroje môžu naďalej otvárať dialógy. Praktický test rozloženia, navigácie a reštartu je potrebný.

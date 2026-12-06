@@ -21,12 +21,13 @@ internal sealed partial class Browser
     {
         if(omniTab==active&&omniEditing&&address.IsKeyboardFocusWithin)return;
         omniTab=active;omniEditing=false;omniUpdating=true;
-        try{address.Text=active?.IsHome==false&&Allowed(active.PendingUrl)?active.PendingUrl!:"";HideSuggestions();}finally{omniUpdating=false;}
+        try{address.Text=active?.SettingsPanel!=null?"wolf://settings":active?.IsHome==false&&Allowed(active.PendingUrl)?active.PendingUrl!:"";HideSuggestions();}finally{omniUpdating=false;}
     }
     void HideSuggestions(){if(omniPopup!=null)omniPopup.IsOpen=false;}
     IEnumerable<OmniboxResult> GetSuggestions(string text)
     {
         string q=text.Trim();if(q.Length==0)yield break;
+        if(!privateMode&&IsSettingsAddress(q)){yield return new OmniboxResult("Nastavenia WOLF","wolf://settings","wolf://settings");yield break;}
         string[] modes={"@tabs","@bookmarks","@history"};
         if(q.StartsWith('@')&&!q.Contains(' ')){
             foreach(var mode in modes.Where(x=>x.StartsWith(q,StringComparison.OrdinalIgnoreCase)&&(x=="@tabs"||!privateMode)))
@@ -91,6 +92,7 @@ internal sealed partial class Browser
         HideSuggestions();
         if(result.Mode!=null){address.Text=result.Mode+" ";address.CaretIndex=address.Text.Length;address.Focus();UpdateSuggestions();return;}
         omniEditing=false;
+        if(!privateMode&&IsSettingsAddress(result.Url)){if(newTab)_=AddTab("wolf://settings");else ShowSettings();return;}
         if(result.Target is{} t&&!t.Closed&&!newTab){Select(t);t.Header.BringIntoView();if(t.IsHome)address.Focus();else t.Web.Focus();return;}
         if(newTab){_=AddTab(result.Url);return;}
         if(active!=null&&Allowed(result.Url)){NavigateTab(active,result.Url!);active.Web.Focus();}

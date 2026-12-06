@@ -42,8 +42,8 @@ internal sealed partial class Browser
         void Item(string text,Action action){var m=DarkItem(text);m.Click+=(_,_)=>action();menu.Items.Add(m);}
         Item("Nová karta",()=>_=AddTab());
         Item(t.Initialized&&t.Web.CoreWebView2.IsMuted?"Zapnúť zvuk karty":"Stíšiť kartu",()=>ToggleMute(t));
-        Item("Duplikovať kartu",()=>_=AddTab(t.IsHome?null:t.PendingUrl));
-        Item("Presunúť kartu do nového okna",()=>DetachTab(t));
+        Item("Duplikovať kartu",()=>_=AddTab(t.SettingsPanel!=null?"wolf://settings":t.IsHome?null:t.PendingUrl));
+        if(t.SettingsPanel==null)Item("Presunúť kartu do nového okna",()=>DetachTab(t));
         Item(t.Pinned?"Odopnúť kartu":"Pripnúť kartu",()=>TogglePinned(t));
         Item("Obnoviť zatvorenú kartu",ReopenTab);
         Item("Zavrieť kartu",()=>CloseTab(t));
@@ -90,14 +90,15 @@ internal sealed partial class Browser
         {
             bool selected=t==active;
             if(selected&&t.Initialized)try{t.Web.CoreWebView2.Resume();}catch{}
-            t.Web.Visibility=selected&&!t.IsHome?Visibility.Visible:Visibility.Collapsed;
-            t.HomePanel.Visibility=selected&&t.IsHome?Visibility.Visible:Visibility.Collapsed;
+            t.Web.Visibility=selected&&!t.IsHome&&t.SettingsPanel==null?Visibility.Visible:Visibility.Collapsed;
+            t.HomePanel.Visibility=selected&&t.IsHome&&t.SettingsPanel==null?Visibility.Visible:Visibility.Collapsed;
+            if(t.SettingsPanel!=null)t.SettingsPanel.Visibility=selected?Visibility.Visible:Visibility.Collapsed;
             t.Header.Background=selected?Surface:Bar;t.Title.Foreground=selected?White:Muted;
         }
     }
     void SetHome(Tab t,bool value)
     {
-        t.IsHome=value;
+        RemoveSettings(t);t.IsHome=value;
         if(value){t.Title.Text="Nová karta";t.Header.ToolTip="Nová karta";t.Favicon.Visibility=Visibility.Collapsed;t.DefaultIcon.Visibility=Visibility.Visible;}
         RefreshTabVisibility();
         if(t==active){if(value)Title="Nová karta | "+profileLabel+" | WOLF Browser";RefreshNav();}
@@ -142,7 +143,7 @@ internal sealed partial class Browser
         foreach(var (label,url) in HomeLinks()){
             var card=Btn(label,"Otvoriť "+label,()=>NavigateTab(t,url),145);card.Height=78;card.FontSize=15;card.Background=Surface;card.MouseLeave+=(_,_)=>card.Background=Surface;shortcuts.Children.Add(card);
         }
-        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.9.3  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
+        stack.Children.Add(shortcuts);if(privateMode)stack.Children.Add(new TextBlock{Text="Súkromný režim neskrýva tvoju IP adresu pred webmi ani poskytovateľom internetu. Stiahnuté súbory zostávajú v počítači.",Foreground=Muted,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,20,0,0)});stack.Children.Add(new TextBlock{Text="WOLF BROWSER 1.9.4  •  TESTOVACIA VERZIA",Foreground=Muted,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,36,0,0),FontSize=11});
         grid.Children.Add(stack);return grid;
     }
     sealed class UniformGridWithFour:System.Windows.Controls.Primitives.UniformGrid{public UniformGridWithFour(){Columns=4;}}
