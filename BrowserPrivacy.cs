@@ -103,7 +103,7 @@ internal sealed partial class Browser
         if(active?.IsHome!=false||Core is not{} c)return;
         var d=Dialog("Nájsť na stránke",470,250);var s=new StackPanel{Margin=new Thickness(20)};d.Content=s;
         var input=new TextBox{Height=34,Margin=new Thickness(0,0,0,10),MaxLength=500};s.Children.Add(input);var msg=Detail("",12);
-        async Task Search(){if(string.IsNullOrEmpty(input.Text))return;try{await c.Find.StartAsync(new CoreWebView2FindOptions{FindTerm=input.Text});d.Close();}catch(Exception ex){msg.Text=ex.Message;}}
+        async Task Search(){if(string.IsNullOrEmpty(input.Text))return;try{var options=c.Environment.CreateFindOptions();options.FindTerm=input.Text;await c.Find.StartAsync(options);d.Close();}catch(Exception ex){msg.Text=ex.Message;}}
         s.Children.Add(ActionButton("Nájsť text",()=>_=Search(),180));s.Children.Add(msg);input.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){_=Search();e.Handled=true;}};d.Loaded+=(_,_)=>input.Focus();d.ShowDialog();
     }
     void StartMemorySaver()
@@ -137,7 +137,7 @@ internal sealed partial class Browser
         void Refresh(){
             var selected=Selected();list.Items.Clear();
             foreach(var op in downloads.ToArray().Reverse()){
-                try{long? total=op.TotalBytesToReceive;string progress=total is>0?$"{100.0*op.BytesReceived/total.Value:0}%":$"{op.BytesReceived/1048576.0:0.0} MB";
+                try{ulong? total=op.TotalBytesToReceive;string progress=total is>0?$"{100.0*op.BytesReceived/total.Value:0}%":$"{op.BytesReceived/1048576.0:0.0} MB";
                 string state=op.State switch{CoreWebView2DownloadState.Completed=>"Hotovo",CoreWebView2DownloadState.InProgress=>"Sťahuje sa",_=>"Prerušené"};
                 var item=new ListBoxItem{Content=Path.GetFileName(op.ResultFilePath)+"  •  "+state+"  •  "+progress,Tag=op,Foreground=White,Padding=new Thickness(8)};list.Items.Add(item);if(ReferenceEquals(op,selected))list.SelectedItem=item;}catch{}
             }

@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "1.7.0"
+#define AppVersion "1.8.0"
 #define AppExe "WOLF Browser.exe"
 
 [Setup]
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 OutputDir=..\installer-output
-OutputBaseFilename=WOLF-Browser-Setup-1.7.0-x64
+OutputBaseFilename=WOLF-Browser-Setup-1.8.0-x64
 SetupIconFile=..\wolf.ico
 UninstallDisplayIcon={app}\{#AppExe}
 WizardStyle=modern
@@ -25,7 +25,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.7.0.0
+VersionInfoVersion=1.8.0.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -45,7 +45,54 @@ Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\{#AppExe}"; Tasks: desktopi
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent
 
+Filename: "{app}\{#AppExe}"; Parameters: "{code:WolfRestartArgs}"; Flags: nowait skipifnotsilent; Check: IsWolfUpdate
+
 [Code]
+function OpenProcess(Access: LongWord; Inherit: Boolean; Pid: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function IsWolfUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:WOLFUPDATE|0}') = '1';
+end;
+
+function WolfRestartArgs(Param: String): String;
+var
+  Profile: String;
+  I: Integer;
+begin
+  Result := '';
+  Profile := ExpandConstant('{param:WOLFPROFILE|}');
+  if Length(Profile) <> 32 then Exit;
+  for I := 1 to Length(Profile) do
+    if Pos(Profile[I], '0123456789abcdefABCDEF') = 0 then Exit;
+  Result := '--profile ' + Profile;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Pid: Integer;
+  Handle: THandle;
+  Status: LongWord;
+begin
+  Result := '';
+  if not IsWolfUpdate() then Exit;
+  Pid := StrToIntDef(ExpandConstant('{param:WOLFWAITPID|0}'), 0);
+  if Pid <= 0 then begin Result := 'Missing browser process ID.'; Exit; end;
+  Handle := OpenProcess($00100000, False, Pid);
+  if Handle = 0 then Exit;
+  try
+    Status := WaitForSingleObject(Handle, 30000);
+    if Status <> 0 then Result := 'Close WOLF Browser before updating and run Setup again.';
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 var
   Version: String;
