@@ -14,6 +14,8 @@ namespace WolfBrowser;
 internal sealed partial class Browser
 {
     sealed record VaultEntry(string Site,string User,string Secret);
+    sealed record VaultListItem(string Name,string User,VaultEntry Entry);
+    static string VaultSiteLabel(string value)=>Uri.TryCreate(value,UriKind.Absolute,out var uri)&&(uri.Scheme=="https"||uri.Scheme=="http")&&!string.IsNullOrEmpty(uri.Host)?uri.Host:value;
     static bool IsPasswordManagerAddress(string? value)=>string.Equals(value?.Trim().TrimEnd('/'),"wolf://password-manager",StringComparison.OrdinalIgnoreCase);
     void ShowPasswordVault()=>ShowPasswordManagerSection("Heslá");
     void ShowPasswordManagerSection(string section)
@@ -111,19 +113,27 @@ internal sealed partial class Browser
             foreach(var pair in buttons){pair.Value.Background=pair.Key==selected?B("#283B2A"):Brushes.Transparent;pair.Value.Foreground=pair.Key==selected?Green:White;}
             search.IsEnabled=true;Label(selected,21);
             if(selected=="Heslá"){
-                Label("Lokálne uložené heslá • beta. Trezor je oddelený od automaticky ukladaných hesiel WebView2. Nepoužívaj ho zatiaľ na citlivé účty.",13,Muted);
-                page.Children.Add(SettingsAction("Pridať heslo",()=>EditVaultEntry(null,()=>ShowPage("Heslá"))));
+                var heading=new DockPanel{LastChildFill=true,Margin=new Thickness(0,0,0,12)};
+                var add=CompactAction("Pridať",()=>EditVaultEntry(null,()=>ShowPage("Heslá")));DockPanel.SetDock(add,Dock.Right);heading.Children.Add(add);
+                var explanation=Detail("Lokálny trezor WOLF • beta. Zobrazuje ručne uložené a importované heslá; nie heslá automaticky uložené vo WebView2.",13);explanation.Foreground=Muted;heading.Children.Add(explanation);page.Children.Add(heading);
                 List<VaultEntry> all;try{all=ReadVault();}catch(Exception ex){Label("Trezor sa nepodarilo načítať: "+ex.Message,14);return;}
-                var q=search.Text.Trim();var matches=all.Where(x=>x.Site.Contains(q,StringComparison.OrdinalIgnoreCase)||x.User.Contains(q,StringComparison.OrdinalIgnoreCase)).OrderBy(x=>x.Site).ToArray();
-                var card=Card();TextLine(card,$"Uložené heslá ({matches.Length} z {all.Count})");
-                if(matches.Length==0)TextLine(card,"Žiadne záznamy.");
-                foreach(var entry in matches.Take(200)){
-                    var row=new DockPanel{LastChildFill=true,Margin=new Thickness(0,3,0,3)};
-                    var remove=SettingsAction("Odstrániť",()=>Run(()=>{if(MessageBox.Show(this,"Odstrániť vybraný záznam?","WOLF",MessageBoxButton.YesNo)==MessageBoxResult.Yes){ChangeVault(v=>v.Remove(entry));ShowPage("Heslá");}}));remove.FontSize=12;remove.MinHeight=32;remove.Margin=new Thickness(5,0,0,0);DockPanel.SetDock(remove,Dock.Right);row.Children.Add(remove);
-                    var edit=SettingsAction("Upraviť",()=>EditVaultEntry(entry,()=>ShowPage("Heslá")));edit.FontSize=12;edit.MinHeight=32;edit.Margin=new Thickness(5,0,0,0);DockPanel.SetDock(edit,Dock.Right);row.Children.Add(edit);
-                    var details=new StackPanel();TextLine(details,entry.Site,entry.User);row.Children.Add(details);card.Children.Add(row);card.Children.Add(new Border{Height=1,Background=Hover});
-                }
-                if(matches.Length>200)TextLine(card,"Zobrazuje sa prvých 200 výsledkov. Použi vyhľadávanie.");
+                var q=search.Text.Trim();var matches=all.Where(x=>x.Site.Contains(q,StringComparison.OrdinalIgnoreCase)||x.User.Contains(q,StringComparison.OrdinalIgnoreCase)).OrderBy(x=>VaultSiteLabel(x.Site),StringComparer.CurrentCultureIgnoreCase).ThenBy(x=>x.User,StringComparer.CurrentCultureIgnoreCase).Select(x=>new VaultListItem(VaultSiteLabel(x.Site),x.User,x)).ToArray();
+                Label($"Uložené heslá ({matches.Length} z {all.Count})",14,Muted);
+                if(matches.Length==0){var empty=Card();TextLine(empty,"Žiadne záznamy.",all.Count==0?"Import CSV nájdeš v Nastaveniach.":"Skús iný vyhľadávací výraz.");return;}
+                var list=new ListBox{ItemsSource=matches,Background=Surface,Foreground=White,BorderThickness=new Thickness(0),MaxHeight=Math.Max(180,root.ActualHeight>0?root.ActualHeight-190:620),SelectionMode=SelectionMode.Single};
+                ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);ScrollViewer.SetCanContentScroll(list,true);
+                VirtualizingPanel.SetIsVirtualizing(list,true);VirtualizingPanel.SetVirtualizationMode(list,VirtualizationMode.Recycling);
+                list.ItemsPanel=new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
+                var style=new Style(typeof(ListBoxItem));style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch));style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(0)));style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,44d));style.Setters.Add(new Setter(Control.BackgroundProperty,Surface));style.Setters.Add(new Setter(Control.ForegroundProperty,White));style.Setters.Add(new Setter(FrameworkElement.CursorProperty,System.Windows.Input.Cursors.Hand));
+                var itemBorder=new FrameworkElementFactory(typeof(Border));itemBorder.SetBinding(Border.BackgroundProperty,new Binding("Background"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});itemBorder.SetValue(Border.BorderBrushProperty,Hover);itemBorder.SetValue(Border.BorderThicknessProperty,new Thickness(0,0,0,1));var itemPresenter=new FrameworkElementFactory(typeof(ContentPresenter));itemPresenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Stretch);itemBorder.AppendChild(itemPresenter);var itemTemplate=new ControlTemplate(typeof(ListBoxItem)){VisualTree=itemBorder};var hoverItem=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hoverItem.Setters.Add(new Setter(Control.BackgroundProperty,Hover));itemTemplate.Triggers.Add(hoverItem);var focusedItem=new Trigger{Property=UIElement.IsKeyboardFocusWithinProperty,Value=true};focusedItem.Setters.Add(new Setter(Control.BackgroundProperty,B("#283B2A")));itemTemplate.Triggers.Add(focusedItem);style.Setters.Add(new Setter(Control.TemplateProperty,itemTemplate));list.ItemContainerStyle=style;
+                var row=new FrameworkElementFactory(typeof(DockPanel));row.SetValue(FrameworkElement.MarginProperty,new Thickness(16,10,16,10));
+                var arrow=new FrameworkElementFactory(typeof(TextBlock));arrow.SetValue(DockPanel.DockProperty,Dock.Right);arrow.SetValue(TextBlock.TextProperty,"›");arrow.SetValue(TextBlock.ForegroundProperty,Muted);arrow.SetValue(TextBlock.FontSizeProperty,20d);arrow.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);row.AppendChild(arrow);
+                var mark=new FrameworkElementFactory(typeof(TextBlock));mark.SetValue(DockPanel.DockProperty,Dock.Left);mark.SetValue(TextBlock.TextProperty,"●");mark.SetValue(TextBlock.ForegroundProperty,Green);mark.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,15,0));mark.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);row.AppendChild(mark);
+                var labels=new FrameworkElementFactory(typeof(StackPanel));var site=new FrameworkElementFactory(typeof(TextBlock));site.SetBinding(TextBlock.TextProperty,new Binding("Name"));site.SetValue(TextBlock.ForegroundProperty,White);site.SetValue(TextBlock.FontSizeProperty,14d);site.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);labels.AppendChild(site);var user=new FrameworkElementFactory(typeof(TextBlock));user.SetBinding(TextBlock.TextProperty,new Binding("User"));user.SetValue(TextBlock.ForegroundProperty,Muted);user.SetValue(TextBlock.FontSizeProperty,12d);user.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);labels.AppendChild(user);row.AppendChild(labels);
+                list.ItemTemplate=new DataTemplate(typeof(VaultListItem)){VisualTree=row};
+                list.MouseLeftButtonUp+=(_,e)=>{if(list.SelectedItem is VaultListItem item && ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) is ListBoxItem){list.SelectedIndex=-1;EditVaultEntry(item.Entry,()=>ShowPage("Heslá"));}};
+                list.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter&&list.SelectedItem is VaultListItem item){e.Handled=true;list.SelectedIndex=-1;EditVaultEntry(item.Entry,()=>ShowPage("Heslá"));}};
+                page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(10),ClipToBounds=true,Child=list,Margin=new Thickness(0,8,0,0)});
             }else if(selected=="Skontrolovať"){
                 Label("Lokálna kontrola dĺžky a opakovaného použitia hesiel. Nekontroluje databázy únikov ani WebView2.",13,Muted);
                 var card=Card();TextLine(card,"Kontrola hesiel","Heslá sa nikam neposielajú. Kontrolu spustíš ručne.");
@@ -162,6 +172,10 @@ internal sealed partial class Browser
         if(existing!=null)s.Children.Add(SettingsAction("Zobraziť uložené heslo",()=>{
             if(MessageBox.Show(d,"Zobraziť heslo na obrazovke? Uisti sa, že obrazovku nikto nesleduje ani nenahráva.","WOLF",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             try{MessageBox.Show(d,UnprotectLocal(existing.Secret),"Uložené heslo");}catch{msg.Text="Heslo sa nepodarilo odomknúť.";}
+        }));
+        if(existing!=null)s.Children.Add(SettingsAction("Odstrániť záznam",()=>{
+            if(MessageBox.Show(d,"Natrvalo odstrániť vybraný záznam z lokálneho trezora?","WOLF",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+            try{ChangeVault(v=>{if(!v.Remove(existing))throw new IOException("Záznam sa medzičasom zmenil.");});pass.Clear();d.Close();refresh();}catch(Exception ex){msg.Text=ex.Message;}
         }));
         s.Children.Add(SettingsAction("Uložiť",()=>{
             if(string.IsNullOrWhiteSpace(siteBox.Text)||(existing==null&&pass.Password.Length==0)){msg.Text="Zadaj službu a heslo.";return;}
