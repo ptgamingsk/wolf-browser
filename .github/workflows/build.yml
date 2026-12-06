@@ -36,3 +36,28 @@ jobs:
           name: WOLF-Browser-Setup-1.4.0-x64
           path: installer-output/WOLF-Browser-Setup-1.4.0-x64.exe
           if-no-files-found: error
+
+  publish-beta:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Publish WOLF Browser 1.4.0 public beta installer'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Setup-1.4.0-x64
+          path: release
+      - name: Publish public beta installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum WOLF-Browser-Setup-1.4.0-x64.exe > SHA256SUMS.txt
+          gh release create v1.4.0-beta WOLF-Browser-Setup-1.4.0-x64.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "WOLF Browser 1.4.0 – verejná testovacia verzia" \
+            --notes "Windows 11 x64. Stiahni súbor WOLF-Browser-Setup-1.4.0-x64.exe a spusti inštalátor. Vyžaduje Microsoft Edge WebView2 Evergreen Runtime. Inštalátor nie je digitálne podpísaný ani prakticky otestovaný na reálnom PC. Ide o beta verziu, nie o bezpečnostne auditovaný prehliadač. Zatiaľ ho nepoužívaj na citlivé účty ani platby. Neobchádzaj bezpečnostné upozornenia. Údaje z Chrome zostávajú nedotknuté; Google Sync a priamy import hesiel nie sú podporované. SHA256SUMS.txt slúži na kontrolu integrity súboru."
