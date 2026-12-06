@@ -66,10 +66,15 @@ internal sealed partial class Browser
         bool sourceChosen=false;
         if(fullScreen)ToggleFullScreen();
         var anchor=translateButton??menuButton;
-        var popup=new Popup{PlacementTarget=anchor,Placement=PlacementMode.Bottom,HorizontalOffset=-235,VerticalOffset=5,AllowsTransparency=true,StaysOpen=false,PopupAnimation=PopupAnimation.None};
+        var popup=new Popup{PlacementTarget=anchor,Placement=PlacementMode.Bottom,HorizontalOffset=-235,VerticalOffset=3,AllowsTransparency=true,StaysOpen=false,PopupAnimation=PopupAnimation.None};
         translatePopup=popup;
         var body=new StackPanel{Width=322};
-        popup.Child=new Border{Background=B("#202428"),BorderBrush=B("#41474B"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),ClipToBounds=true,Child=body};
+        var layers=new Grid{Width=324};
+        var panel=new Border{Background=B("#202124"),BorderBrush=B("#414347"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),ClipToBounds=true,Child=body,VerticalAlignment=VerticalAlignment.Top};
+        layers.Children.Add(panel);
+        var optionsList=new StackPanel{Margin=new Thickness(0,4,0,4)};
+        var optionsPanel=new Border{Width=262,Background=B("#292B2D"),BorderBrush=B("#414347"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(7),VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,35,12,0),Child=optionsList,Visibility=Visibility.Collapsed};
+        layers.Children.Add(optionsPanel);popup.Child=layers;
         Button Flat(object caption,Action action,string tip="",double? width=null)
         {
             var b=new Button{Content=caption,Foreground=White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(10,8,10,8),FontSize=13,Cursor=Cursors.Hand,ToolTip=tip,MinHeight=32,HorizontalContentAlignment=HorizontalAlignment.Center};
@@ -94,10 +99,10 @@ internal sealed partial class Browser
         {
             var line=new DockPanel{LastChildFill=true};var chevron=new TextBlock{Text="›",Foreground=Muted,FontSize=15,Margin=new Thickness(10,0,2,0),VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(chevron,Dock.Right);line.Children.Add(chevron);line.Children.Add(new TextBlock{Text=caption,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});var button=Flat(line,action);button.HorizontalContentAlignment=HorizontalAlignment.Stretch;line.Width=282;middle.Children.Add(button);
         }
-        void Normal(){middle.Children.Clear();Row("Vyberte jazyk, do ktorého chcete prekladať",()=>ShowChoices(false));}
+        void Normal(){optionsPanel.Visibility=Visibility.Collapsed;middle.Children.Clear();Row("Vyberte jazyk, do ktorého chcete prekladať",()=>ShowChoices(false));}
         void ShowChoices(bool originalLanguage)
         {
-            middle.Children.Clear();Row("Späť",Normal);
+            optionsPanel.Visibility=Visibility.Collapsed;middle.Children.Clear();Row("Späť",Normal);
             var list=new StackPanel();
             foreach(var language in TranslateLanguages.Where(x=>originalLanguage||x.Code!="auto")){
                 var choice=Flat(language.Label,()=>{if(originalLanguage){source=language.Code;sourceChosen=true;sourceText.Text=language.Label;}else{translateTarget=language.Code;targetText.Text=language.Label;prefs=prefs with{Target=translateTarget};Save("translate.json",prefs);}Normal();});choice.Foreground=(originalLanguage?source:translateTarget)==language.Code?Green:White;list.Children.Add(choice);
@@ -105,15 +110,24 @@ internal sealed partial class Browser
             middle.Children.Add(new ScrollViewer{Content=list,MaxHeight=280,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         }
         void ShowOptions(){
-            middle.Children.Clear();
-            if(source!="auto")Row((prefs.NeverLanguages.Contains(source)?"✓ ":"")+"Nikdy neprekladať: "+TranslateLabel(source),()=>{var items=prefs.NeverLanguages.ToList();if(!items.Remove(source))items.Add(source);prefs=prefs with{NeverLanguages=items};Save("translate.json",prefs);ShowOptions();});
-            Row((prefs.NeverSites.Contains(siteHost)?"✓ ":"")+"Nikdy neprekladať tento web",()=>{var items=prefs.NeverSites.ToList();if(!items.Remove(siteHost))items.Add(siteHost);prefs=prefs with{NeverSites=items};Save("translate.json",prefs);ShowOptions();});
-            Row("Stránka nie je v jazyku: "+TranslateLabel(source),()=>ShowChoices(true));
-            Row("Otvoriť nastavenia jazykov",()=>{popup.IsOpen=false;Dispatcher.BeginInvoke(new Action(ShowTranslatePreferences));});
-            Row("Späť",Normal);
+            if(optionsPanel.Visibility==Visibility.Visible){optionsPanel.Visibility=Visibility.Collapsed;return;}
+            optionsList.Children.Clear();
+            void Option(string caption,bool checkedValue,Action action){
+                var row=new DockPanel{Width=232,LastChildFill=true};
+                var check=new TextBlock{Text=checkedValue?"✓":"",Foreground=Green,Width=20,VerticalAlignment=VerticalAlignment.Center};
+                DockPanel.SetDock(check,Dock.Left);row.Children.Add(check);
+                row.Children.Add(new TextBlock{Text=caption,Foreground=White,FontSize=12,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+                var button=Flat(row,()=>{optionsPanel.Visibility=Visibility.Collapsed;action();});button.Padding=new Thickness(10,6,10,6);button.MinHeight=29;optionsList.Children.Add(button);
+            }
+            if(source!="auto")Option("Jazyk "+TranslateLabel(source)+" nikdy neprekladať",prefs.NeverLanguages.Contains(source),()=>{var items=prefs.NeverLanguages.ToList();if(!items.Remove(source))items.Add(source);prefs=prefs with{NeverLanguages=items};Save("translate.json",prefs);});
+            Option("Tento web nikdy neprekladať",prefs.NeverSites.Contains(siteHost),()=>{var items=prefs.NeverSites.ToList();if(!items.Remove(siteHost))items.Add(siteHost);prefs=prefs with{NeverSites=items};Save("translate.json",prefs);});
+            Option("Stránka nie je v jazyku "+TranslateLabel(source),false,()=>ShowChoices(true));
+            Option("Otvoriť nastavenia jazykov",false,()=>{popup.IsOpen=false;Dispatcher.BeginInvoke(new Action(ShowTranslatePreferences));});
+            optionsPanel.Visibility=Visibility.Visible;
         }
         void StartTranslation()
         {
+            optionsPanel.Visibility=Visibility.Collapsed;
             if(closing||tab.Closed||active!=tab||tab.PendingUrl!=current){popup.IsOpen=false;return;}
             middle.Children.Clear();
             if(prefs.NeverSites.Contains(siteHost)||prefs.NeverLanguages.Contains(source)){
@@ -138,7 +152,7 @@ internal sealed partial class Browser
             },"Otvoriť preklad v tejto karte");
             confirm.Foreground=Green;confirm.Background=B("#283B2A");actions.Children.Add(confirm);middle.Children.Add(actions);
         }
-        body.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){popup.IsOpen=false;e.Handled=true;}};
+        layers.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){if(optionsPanel.Visibility==Visibility.Visible)optionsPanel.Visibility=Visibility.Collapsed;else popup.IsOpen=false;e.Handled=true;}};
         popup.Closed+=(_,_)=>{if(translatePopup==popup)translatePopup=null;};
         Normal();popup.IsOpen=true;
         // Read only the page-declared language locally. Do not send page content to a third party.
