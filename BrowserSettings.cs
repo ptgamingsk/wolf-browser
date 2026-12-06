@@ -161,7 +161,7 @@ internal sealed partial class Browser
                     copyright.Children.Add(Detail("WOLF Browser • PTGamingSK WOLF EDITION",15));
                     copyright.Children.Add(Detail("© 2026 PTGamingSK. Verejná testovacia verzia.",13));
                     var technology=Detail("WOLF Browser používa Microsoft Edge WebView2 a WPF. Prehliadač zatiaľ neprešiel bezpečnostným auditom.",13);technology.Foreground=Muted;technology.Margin=new Thickness(0,9,0,0);copyright.Children.Add(technology);
-                    var updateNote=Detail("Aktualizácie sa kontrolujú každých 30 minút. Inštalátor zatiaľ nie je digitálne podpísaný; inštaláciu musíš potvrdiť.",13);updateNote.Foreground=Muted;updateNote.Margin=new Thickness(0,8,0,0);copyright.Children.Add(updateNote);
+                    var updateNote=Detail("WOLF pri bežnom spustení skontroluje aktualizácie ešte pred otvorením kariet a potom každých 30 minút. Aktualizáciu stiahne a overí automaticky. Inštalátor zatiaľ nie je digitálne podpísaný; inštaláciu musíš potvrdiť.",13);updateNote.Foreground=Muted;updateNote.Margin=new Thickness(0,8,0,0);copyright.Children.Add(updateNote);
                     page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(10),Padding=new Thickness(20,16,20,16),Child=copyright});
                     if(stagedInstaller==null&&!checkingUpdates&&!installingUpdate)_=CheckForUpdates(true);break;
             }

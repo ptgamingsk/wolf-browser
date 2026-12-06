@@ -94,3 +94,6 @@ Pri HTTP 403/429 sa ďalšie volania GitHub REST API odložia minimálne na hodi
 
 ## 1.10.1 – Profilový panel a oprava zostavenia
 Opravený nezatvorený text v hlásení aktualizácie 1.10.0. Profilové tlačidlo otvára animovaný panel s lokálnym avatarom, názvom, heslami, WOLF Sync, premenovaním, ďalšími profilmi a pridaním profilu. Hosť používa existujúci súkromný režim. Správa profilov zostáva samostatným dialógom. Žiadne Google prihlásenie ani cloudový účet; existujúce údaje sa nemažú. Praktické testy potrebné.
+
+## 1.10.2 – Aktualizácie pri štarte
+Pri bežnom štarte nainštalovaného WOLF Browsera bez ďalších bežiacich procesov a bez otvorenia externej URL sa pred obnovením kariet zobrazí kontrola aktualizácií. Nové vydanie sa automaticky stiahne alebo opätovne použije po kontrole SHA-256, potom sa ponúkne potvrdenie inštalácie. Používateľ môže pokračovať bez aktualizácie; prebiehajúce sťahovanie nespustí reštart bez jeho potvrdenia. Relácia sa pri ukončení pred otvorením kariet neprepíše. Pri ďalšom okne, externom odkaze alebo ZIP verzii sa použije bežná kontrola na pozadí. Bez digitálneho podpisu nie je bezobslužná inštalácia povolená. Praktický test potrebný.
