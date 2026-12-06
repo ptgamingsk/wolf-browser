@@ -1,15 +1,15 @@
-# WOLF Browser 1.4.0 – PTGamingSK WOLF EDITION
+# WOLF Browser 1.5.0 – PTGamingSK WOLF EDITION
 
 Testovacia verzia pre Windows 11 x64. Vlastné WPF rozhranie s Microsoft Edge WebView2 (Chromium).
 
 ## Verejná testovacia verzia
-Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.4.0-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
+Stiahnutie bez účtu GitHub: [WOLF Browser – Releases](https://github.com/ptgamingsk/wolf-browser/releases). Vydanie 1.5.0-beta obsahuje samostatný inštalátor EXE a kontrolný súčet SHA-256. Ide o nepodpísanú, bezpečnostne neauditovanú beta verziu; zatiaľ ju nepoužívaj na citlivé účty ani platby.
 
 ## Inštalátor Windows
-V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.4.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.4.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
+V GitHub Actions stiahni artefakt WOLF-Browser-Setup-1.5.0-x64, rozbaľ jeho ZIP a spusti WOLF-Browser-Setup-1.5.0-x64.exe. Inštalátor je pre aktuálneho používateľa bez požiadavky na správcu, vytvorí odkaz v ponuke Štart a voliteľný odkaz na ploche. Pred inštaláciou zavri všetky okná WOLF Browsera. Aplikácia sa inštaluje do %LOCALAPPDATA%\Programs\PTGamingSK\WOLF Browser; údaje profilu zostávajú v pôvodnom oddelenom priečinku. Odinštalovanie aplikácie neodstráni údaje profilu. Ak chýba WebView2 Evergreen Runtime, nainštaluj ho z oficiálnej stránky Microsoftu. Inštalátor nie je digitálne podpísaný a zatiaľ nie je otestovaný na reálnom PC.
 
 ## Zostavenie a spustenie
-V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.4.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
+V GitHub Actions otvor posledný úspešný build a stiahni artefakt WOLF-Browser-1.5.0-Windows-x64. Rozbaľ celý ZIP do samostatného priečinka, zatvor starú verziu a spusti WOLF Browser.exe. Potrebuješ Microsoft Edge WebView2 Evergreen Runtime. Lokálne zostavenie: .NET 10 SDK a BUILD-WINDOWS.cmd.
 
 ## Import z Chrome (1.2.0)
 Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča sa úplne ukončiť Chrome, aby databáza nebola zamknutá. Import záložiek z JSON alebo HTML (plochý zoznam, bez štruktúry priečinkov), najviac 2 000 návštev histórie; existujúce záznamy sa zlúčia a deduplikujú. História zostáva limitovaná na 2 000 návštev. Otvorené karty možno najprv v Chrome uložiť do záložiek (Ctrl+Shift+D). Import je lokálny a jednorazový, bez prístupu k heslám, cookies či Google Sync. Predvolený prehliadač možno zaregistrovať z menu; výber sa vykoná vo Windows.
@@ -23,10 +23,14 @@ Menu ⋮ → Import z Google Chrome. Vyber lokálny profil a údaje. Odporúča 
 - Klávesové skratky Ctrl+T, Ctrl+W, Ctrl+L, Ctrl+D, F5 pri zameraní hostiteľského okna; pri zameraní webu treba otestovať.
 
 ## Obmedzenia
-Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická aktualizácia aplikácie ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
+Nepodpísaný testovací build, nie verejné stabilné vydanie. Pred distribúciou otestuj navigáciu, karty, sťahovanie, prihlasovanie, filtrovanie, certifikáty a oprávnenia. Niektoré weby môžu odmietnuť prihlásenie v zabudovanom prehliadači. Jadro Evergreen sa aktualizuje nezávisle od aplikácie. Nie je implementovaný anonymný režim, automatická inštalácia aktualizácií ani kompletný blokovač reklám. Pri bezpečnostných upozorneniach ich neobchádzaj.
 
 ## 1.3.0
 Menu obsahuje nastavenia ukladania nových hesiel a automatického vypĺňania cez WebView2, správu kompatibilných lokálnych rozbalených rozšírení (iba dôveryhodné zdroje, bez automatického kopírovania rozšírení Chrome), a dobrovoľnú registráciu HTTP/HTTPS v aktuálnom používateľskom účte Windows. Existujúci profil WebView2 sa zachová. Priamy import hesiel, cookies a Google Sync nie je implementovaný; samostatné používateľské profily WOLF zatiaľ nie sú implementované. Kompatibilitu rozšírení a registráciu treba overiť na Windows.
 
 ## 1.4.0
 Samostatné lokálne profily (menu Používateľské profily), oddelené úložiská WebView2 a aplikácie. Hlavný profil zostáva v pôvodnom priečinku. Profily sa otvárajú v samostatných procesoch; nepredstavujú izoláciu voči inému programu rovnakého používateľa Windows. Menu Prenos hesiel z Chrome poskytuje návod na oficiálny export a import do dôveryhodného externého správcu hesiel; WOLF samotný neimportuje CSV a nekopíruje heslá ani cookies. Google Sync nie je podporovaný. Pred použitím na citlivé účty over funkčnosť a bezpečnosť aplikácie.
+
+## 1.5.0 – WOLF Update a WOLF Sync
+- WOLF Update: kontrola verejných GitHub Releases pri štarte a každých 30 minút pri otvorenej aplikácii, vrátane beta vydaní. Nové vydanie musí mať verziu vyššiu ako 1.5.0, očakávaný inštalátor a SHA256SUMS.txt. Na vyžiadanie stiahne EXE a porovná SHA-256. Kontrolný súčet nie je podpis; inštalátor sa automaticky nespúšťa. Verzie staršie ako 1.5.0 vyžadujú jeden manuálny upgrade. Na kontrolu a download sa používa GitHub bez účtu.
+- WOLF Sync: manuálny export/import šifrovaného súboru (AES-256-GCM, PBKDF2-SHA256 600 000 iterácií, náhodná soľ a nonce), so záložkami a voliteľnou históriou a nastaveniami. Používateľ vyberá súbor/priečinok, môže použiť vlastný cloud. Záložky sa zlúčia, história zostáva limitovaná, nastavenia sa prepíšu len na výslovný súhlas. Bez vlastného servera, Firebase účtu či nepretržitej synchronizácie; heslá, cookies, karty a rozšírenia sa neprenášajú. Zmazania sa nesynchronizujú. Heslová fráza sa neukladá; pri strate nemožno obnoviť súbor. Funkcie treba otestovať na Windows, šifrovanie zatiaľ nie je bezpečnostne auditované.
