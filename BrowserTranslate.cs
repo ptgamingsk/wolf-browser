@@ -71,11 +71,25 @@ internal sealed partial class Browser
         void ShowOptions(){middle.Children.Clear();Row("Zmeniť pôvodný jazyk",()=>ShowChoices(true));Row("Zmeniť cieľový jazyk",()=>ShowChoices(false));Row("Ponechať pôvodnú stránku",()=>popup.IsOpen=false);Row("Späť",Normal);}
         void StartTranslation()
         {
-            popup.IsOpen=false;
-            if(closing||tab.Closed||active!=tab||tab.PendingUrl!=original)return;
-            if(source==translateTarget){MessageBox.Show(this,"Vyber odlišný cieľový jazyk.","WOLF Preklad");return;}
-            if(MessageBox.Show(this,"Otvoriť verejnú stránku v službe Google Translate? Google dostane adresu bez parametrov a fragmentu. Nepoužívaj na súkromné stránky ani citlivé údaje. Preklad sa otvorí v novej karte.","WOLF Preklad",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            _=AddTab("https://translate.google.com/translate?sl="+Uri.EscapeDataString(source)+"&tl="+Uri.EscapeDataString(translateTarget)+"&u="+Uri.EscapeDataString(url));
+            if(closing||tab.Closed||active!=tab||tab.PendingUrl!=original){popup.IsOpen=false;return;}
+            middle.Children.Clear();
+            if(source==translateTarget){
+                middle.Children.Add(new TextBlock{Text="Vyber odlišný cieľový jazyk.",Foreground=B("#FFB0A3"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(14,10,14,4)});
+                Row("Vybrať jazyk",()=>ShowChoices(false));Row("Späť",Normal);return;
+            }
+            // Keep the privacy confirmation inside the WOLF popup; no URL is sent before an explicit click.
+            sourceChosen=true;
+            string selectedSource=source,selectedTarget=translateTarget;
+            middle.Children.Add(new TextBlock{Text="Preložiť do: "+TranslateLabel(selectedTarget),Foreground=Green,FontWeight=FontWeights.SemiBold,Margin=new Thickness(14,10,14,4),TextWrapping=TextWrapping.Wrap});
+            middle.Children.Add(new TextBlock{Text="Google Translate dostane adresu verejnej stránky bez parametrov a fragmentu. Neprekladaj súkromné stránky ani citlivé údaje. Preklad sa otvorí v novej karte.",Foreground=Muted,FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(14,0,14,6)});
+            var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(8,0,8,8)};
+            actions.Children.Add(Flat("Zrušiť",Normal,"Neodosielať adresu"));
+            var confirm=Flat("Preložiť",()=>{
+                if(closing||tab.Closed||active!=tab||tab.PendingUrl!=original){popup.IsOpen=false;return;}
+                popup.IsOpen=false;
+                _=AddTab("https://translate.google.com/translate?sl="+Uri.EscapeDataString(selectedSource)+"&tl="+Uri.EscapeDataString(selectedTarget)+"&u="+Uri.EscapeDataString(url));
+            },"Otvoriť preklad v novej karte");
+            confirm.Foreground=Green;confirm.Background=B("#283B2A");actions.Children.Add(confirm);middle.Children.Add(actions);
         }
         body.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Escape){popup.IsOpen=false;e.Handled=true;}};
         popup.Closed+=(_,_)=>{if(translatePopup==popup)translatePopup=null;};
