@@ -67,3 +67,6 @@ Pri úspešnom vložení karty do druhého bežného okna rovnakého profilu sa 
 
 ## 1.9.2 – Horná lišta
 Vyhľadávanie otvorených kariet aktuálneho okna cez šípku alebo Ctrl+Shift+A, tlačidlo rozšírení, zelená hviezdička pre uloženú záložku, všetky záložky vpravo a stredné tlačidlo myši na záložke otvorí kartu na pozadí. Bez importu ikon zo vzdialených služieb. Praktický test rozloženia, popupu a skratiek je potrebný.
+
+## 1.9.3 – Inteligentný adresný riadok
+Lokálne návrhy z otvorených kariet aktuálneho okna, záložiek a histórie. @tabs, @bookmarks, @history (posledné dve mimo súkromných okien), výber šípkami a Enter, Alt+Enter, Ctrl+Enter pre jednoduchý názov domény. Ctrl+P tlač, F12 a Ctrl+Shift+I/J vývojárske nástroje, Alt+F/E menu, Ctrl+Shift+M profily. Návrhy sa negenerujú na externom serveri a neodosielajú rozpísaný text. Nie je to úplná implementácia Chrome Omniboxu, cloudovej synchronizácie ani jeho rozšírení. Praktické testy zostávajú potrebné.

@@ -11,6 +11,7 @@ internal sealed partial class Browser
     void OnKey(object sender,KeyEventArgs e)
     {
         if(e.Handled||closing)return;
+        if(HandleOmniboxKey(e))return;
         var action=Shortcut(e.Key==Key.System?e.SystemKey:e.Key,Keyboard.Modifiers);
         if(action==null)return;
         e.Handled=true;
@@ -33,6 +34,7 @@ internal sealed partial class Browser
                 Key.Tab or Key.PageDown=>()=>CycleTab(1),
                 Key.PageUp=>()=>CycleTab(-1),
                 Key.L or Key.K or Key.E=>FocusAddress,
+                Key.P=>PrintPage,
                 Key.R=>ReloadPage,
                 Key.F5=>HardReloadPage,
                 Key.D=>Bookmark,
@@ -49,6 +51,9 @@ internal sealed partial class Browser
         {
             return key switch{
                 Key.A=>ShowTabSearch,
+                Key.I=>OpenDevTools,
+                Key.J=>OpenDevTools,
+                Key.M when !privateMode=>ShowProfiles,
                 Key.T=>ReopenTab,
                 Key.N=>OpenPrivate,
                 Key.W=>Close,
@@ -67,11 +72,14 @@ internal sealed partial class Browser
             Key.Right=>GoForwardShortcut,
             Key.Home=>Home,
             Key.D=>FocusAddress,
+            Key.F or Key.E=>ShowMenu,
             _=>null
         };
         if(mods==ModifierKeys.Shift&&key==Key.F5)return HardReloadPage;
         if(mods==ModifierKeys.None)return key switch{
             Key.F5=>ReloadPage,
+            Key.F12=>OpenDevTools,
+            Key.F3=>ShowFind,
             Key.F6=>FocusAddress,
             Key.F11=>ToggleFullScreen,
             Key.Escape when fullScreen=>ToggleFullScreen,
@@ -122,8 +130,8 @@ internal sealed partial class Browser
         s.Children.Add(Detail("Najpoužívanejšie skratky v štýle Google Chrome. Niektoré weby a rozloženia klávesnice môžu vyžadovať odlišné ovládanie.",13));
         foreach(var group in new[]{
             ("Karty a okná",new[]{("Ctrl+T","Nová karta"),("Ctrl+W / Ctrl+F4","Zavrieť kartu"),("Ctrl+Shift+T","Obnoviť zatvorenú kartu"),("Ctrl+Shift+A","Vyhľadať otvorené karty"),("Ctrl+Tab / Ctrl+Shift+Tab","Nasledujúca / predchádzajúca karta"),("Ctrl+1 až 8 / Ctrl+9","Vybrať kartu / posledná karta"),("Ctrl+PgUp / PgDn","Predchádzajúca / nasledujúca karta"),("Ctrl+N","Nové okno"),("Ctrl+Shift+N","Súkromné okno"),("Ctrl+Shift+W","Zavrieť okno")}),
-            ("Navigácia",new[]{("Ctrl+L / Alt+D / F6","Adresný riadok"),("Alt+← / Alt+→","Späť / vpred"),("Alt+Home","Domov"),("Alt+Enter","Otvoriť adresu alebo vyhľadávanie v novej karte"),("F5 / Ctrl+R","Obnoviť stránku"),("Ctrl+Shift+R / Shift+F5","Obnoviť bez cache"),("Ctrl+F","Nájsť text")}),
-            ("Nástroje",new[]{("Ctrl+D","Pridať záložku"),("Ctrl+Shift+B","Zobraziť / skryť lištu záložiek"),("Ctrl+Shift+O","Správca záložiek"),("Ctrl+H","História"),("Ctrl+J","Sťahovania"),("Ctrl+Shift+Del","Súkromie a výkon"),("Ctrl++ / Ctrl+- / Ctrl+0","Priblíženie / oddialenie / 100 %"),("F11 / Esc","Režim celej obrazovky / ukončenie")})
+            ("Navigácia",new[]{("Ctrl+L / Alt+D / F6","Adresný riadok"),("Alt+← / Alt+→","Späť / vpred"),("Alt+Home","Domov"),("Alt+Enter","Otvoriť adresu alebo vyhľadávanie v novej karte"),("Ctrl+Enter","Doplniť www. a .com"),("F5 / Ctrl+R","Obnoviť stránku"),("Ctrl+Shift+R / Shift+F5","Obnoviť bez cache"),("Ctrl+F","Nájsť text")}),
+            ("Nástroje",new[]{("Ctrl+D","Pridať záložku"),("Ctrl+Shift+B","Zobraziť / skryť lištu záložiek"),("Ctrl+Shift+O","Správca záložiek"),("Ctrl+H","História"),("Ctrl+J","Sťahovania"),("Ctrl+P","Tlač stránky"),("F12 / Ctrl+Shift+I","Nástroje pre vývojárov"),("Ctrl+Shift+Del","Súkromie a výkon"),("Ctrl++ / Ctrl+- / Ctrl+0","Priblíženie / oddialenie / 100 %"),("F11 / Esc","Režim celej obrazovky / ukončenie")})
         }){
             var label=Detail(group.Item1,16);label.Foreground=Green;label.Margin=new Thickness(0,16,0,5);s.Children.Add(label);
             foreach(var pair in group.Item2){
