@@ -76,3 +76,6 @@ Nastavenia a O prehliadači sú natívnou internou kartou wolf://settings, nie w
 
 ## 1.9.5 – Návrhy adresného riadka v štýle Chrome
 Kompaktné jednoriadkové návrhy pod celým adresným panelom, zaoblené zvýraznenie, modré adresy, lokálne dostupné favicony alebo náhradné ikony, označenie otvorenej karty a prioritné dopĺňanie adresy z miestnych údajov. Maximálne osem návrhov bez svetlého scrollbaru. Rozpísaný text sa neposiela službe návrhov. Praktický test rozloženia a dopĺňania je potrebný.
+
+## 1.9.6 – Čitateľnejšie nastavenia
+Vlastný tmavý template tlačidiel nastavení odstraňuje svetlomodrý systémový hover. Vybraná sekcia má tmavozelené pozadie a svetlý zelený text, ostatné sekcie svetlý text. Väčšie písmo, širšia navigácia, čitateľnejšie popisy, väčšie ovládacie prvky a vyhľadávacie pole s nápovedou. Ostatné funkcie sa nemenia. Potrebný praktický vizuálny test.
