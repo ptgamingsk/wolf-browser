@@ -48,7 +48,11 @@ internal sealed partial class Browser
         var payload=ReadCrossTab(e.Data);e.Effects=DragDropEffects.None;e.Handled=true;
         if(payload==null||closing)return;
         int target=tabs.FindIndex(t=>IsDropOnHeader(t,e));if(target<0)target=tabs.Count;
-        _=AddTab(payload.Url,payload.Pinned,true,target);e.Effects=DragDropEffects.Move;
+        int countBefore=tabs.Count;
+        var creation=AddTab(payload.Url,payload.Pinned,true,target);
+        // Accept the move only after the destination tab has been inserted.
+        if(tabs.Count<=countBefore||creation.IsFaulted)return;
+        e.Effects=DragDropEffects.Move;
         Activate();
     }
     static bool IsDropOnHeader(Tab t,DragEventArgs e){var pt=e.GetPosition(t.Header);return pt.X>=0&&pt.Y>=0&&pt.X<=t.Header.ActualWidth&&pt.Y<=t.Header.ActualHeight;}
@@ -65,7 +69,7 @@ internal sealed partial class Browser
         DragDropEffects result;
         try{var data=new DataObject(tabDragFormat,index.ToString());if(!privateMode)data.SetData(SharedTabFormat,JsonSerializer.Serialize(new TransferTab(t.IsHome?null:t.PendingUrl,t.Pinned)));result=DragDrop.DoDragDrop(t.Header,data,DragDropEffects.Move);}
         finally{t.Header.QueryContinueDrag-=handler;}
-        if(result==DragDropEffects.Move&&!localTabDrop&&!privateMode&&!escaped&&!t.Closed&&!closing){if(t.IsHome||MessageBox.Show(this,"Karta sa otvorila v druhom okne. Zavrieť pôvodnú kartu? Neuložený obsah pôvodnej stránky sa nemusí zachovať.","WOLF Browser",MessageBoxButton.YesNo)==MessageBoxResult.Yes)FinishMovedTab(t);return;}
+        if(result==DragDropEffects.Move&&!localTabDrop&&!privateMode&&!escaped&&!t.Closed&&!closing){FinishMovedTab(t);return;}
         if(result!=DragDropEffects.None||escaped||!released||t.Closed||closing||!GetCursorPos(out var cursor))return;
         var pt=PointFromScreen(new Point(cursor.X,cursor.Y));
         var origin=t.Header.TranslatePoint(new Point(0,0),this);
@@ -86,7 +90,6 @@ internal sealed partial class Browser
     void DetachTab(Tab t)
     {
         if(t.Closed||closing)return;
-        if(!t.IsHome&&Allowed(t.PendingUrl)&&MessageBox.Show(this,"Karta sa v novom okne načíta znova. Neuložený formulár alebo prehrávanie sa nemusí zachovať. Presunúť kartu?","WOLF Browser",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         if(OpenWindow(t.IsHome?null:t.PendingUrl))FinishMovedTab(t);
     }
     static string MenuGlyph(string text)

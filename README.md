@@ -61,3 +61,6 @@ Pri zameranom adresnom riadku Alt+Enter otvorí zadanú URL alebo vyhľadávanie
 
 ## 1.9.0 – Nastavenia a aktualizácie
 Nové okno nastavení s bočnou navigáciou, vyhľadávaním názvov sekcií, kartami a existujúcimi nástrojmi. Niektoré nástroje sa otvárajú v samostatných dialógoch. WOLF automaticky kontroluje vydania a sťahuje overený EXE na pozadí do jedinečného priečinka, bez automatického spúšťania. V sekcii O prehliadači ukazuje stav a ponúkne reštart po potvrdení. Bez digitálneho podpisu nie je možné sľubovať rovnakú dôveryhodnosť ako Chrome. Aktualizácia vyžaduje zatvorenie ostatných procesov. Praktický test je potrebný.
+
+## 1.9.1 – Presun kariet bez otázok
+Pri úspešnom vložení karty do druhého bežného okna rovnakého profilu sa pôvodná karta zavrie automaticky. Pri vytiahnutí karty do nového okna sa pôvodná zavrie po úspešnom spustení procesu. Pri zrušenom presune zostáva. Oba presuny sú bez potvrdzovacieho dialógu. Presun zatiaľ znovu načíta URL a môže stratiť rozpracovaný formulár či stav prehrávania; nie je to živý presun WebView2 ako v Chrome. Praktické testy zostávajú potrebné.
