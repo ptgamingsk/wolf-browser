@@ -1,0 +1,5 @@
+# Experimental artifact build: use Mozilla's precompiled Gecko engine.
+ac_add_options --enable-artifact-builds
+ac_add_options --with-branding=browser/branding/unofficial
+ac_add_options --disable-updater
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-wolf

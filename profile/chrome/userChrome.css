@@ -1,0 +1,15 @@
+/* WOLF EDITION: limited styling for the isolated development profile.
+   Does not alter or hide identity, certificate, permission or password controls. */
+:root {
+  --toolbar-bgcolor: #202124 !important;
+  --toolbar-color: #e8eaed !important;
+  --lwt-accent-color: #141719 !important;
+  --lwt-text-color: #e8eaed !important;
+  --toolbar-field-background-color: #141719 !important;
+  --toolbar-field-color: #e8eaed !important;
+  --toolbar-field-focus-border-color: #53fc18 !important;
+  --tab-selected-bgcolor: #303632 !important;
+}
+.tabbrowser-tab[selected] .tab-background {
+  box-shadow: inset 0 -2px #53fc18 !important;
+}

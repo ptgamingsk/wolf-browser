@@ -1,0 +1,92 @@
+name: WOLF Rebuild - Gecko development
+on:
+  push:
+    branches: [wolf-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests -v
+      - name: Validate overlay against actual pinned upstream files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, pathlib, urllib.request, importlib.util
+          lock = json.loads(pathlib.Path("upstream.lock.json").read_text())
+          spec = importlib.util.spec_from_file_location("overlay", "tools/apply_overlay.py")
+          m = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          root = pathlib.Path("upstream-validation")
+          for rel in [*m.PATCHES, "firefox.ico", "firefox64.ico"]:
+              p = root / m.BRANDING / rel
+              p.parent.mkdir(parents=True, exist_ok=True)
+              u = f"https://raw.githubusercontent.com/mozilla-firefox/firefox/{lock['revision']}/{m.BRANDING.as_posix()}/{rel}"
+              with urllib.request.urlopen(u, timeout=60) as response:
+                  p.write_bytes(response.read())
+          m.apply(root, check_only=True, fixture=True)
+          PY
+  windows-artifact-build:
+    needs: source-tests
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check disk capacity (do not use paid runners)
+        shell: pwsh
+        run: |
+          $drive = Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':'))
+          Write-Host "Free space: $([math]::Round($drive.Free / 1GB,1)) GB"
+          if ($drive.Free -lt 40GB) { throw 'Upstream Windows build requires at least 40 GB free. Standard runner cannot build this checkout.' }
+      - name: Download MozillaBuild from official source
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'MozillaBuildSetup.exe'
+          Invoke-WebRequest 'https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe' -OutFile $file
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Mozilla') { throw 'MozillaBuild signature could not be verified' }
+          $process = Start-Process $file -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'MozillaBuild install failed' }
+          'C:\mozilla-build\bin' | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          'MOZILLABUILD=C:\mozilla-build' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Fetch exact upstream source and apply WOLF overlay
+        shell: pwsh
+        run: |
+          $lock = Get-Content upstream.lock.json -Raw | ConvertFrom-Json
+          $source = Join-Path $env:SystemDrive 'wolf-source'
+          git init $source
+          if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+          git -C $source config core.longpaths true
+          git -C $source remote add origin $lock.repository
+          git -C $source fetch --depth=1 origin $lock.revision
+          if ($LASTEXITCODE -ne 0) { throw 'source download failed' }
+          git -C $source checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'checkout failed' }
+          python tools/apply_overlay.py $source
+          if ($LASTEXITCODE -ne 0) { throw 'overlay failed' }
+      - name: Bootstrap and build native development browser
+        shell: pwsh
+        working-directory: C:\wolf-source
+        run: |
+          python mach --no-interactive bootstrap --application-choice browser_artifact_mode
+          if ($LASTEXITCODE -ne 0) { throw 'bootstrap failed' }
+          python mach build
+          if ($LASTEXITCODE -ne 0) { throw 'artifact build failed' }
+          python mach package
+          if ($LASTEXITCODE -ne 0) { throw 'packaging failed' }
+      - name: Upload experimental package (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-Gecko-UNTESTED-development
+          path: C:\wolf-source\obj-wolf\dist\*.zip
+          if-no-files-found: error
