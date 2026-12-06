@@ -55,6 +55,7 @@ internal sealed partial class Browser : Window
         public DateTime LastSelected=DateTime.UtcNow;
         public Grid HomePanel = new();
         public Grid? SettingsPanel;
+        public string? InternalAddress;
         public Action? SettingsCleanup;
         public Action<string>? SettingsSelect;
         public Image Favicon = new();
@@ -69,7 +70,7 @@ internal sealed partial class Browser : Window
         folder=privateMode?Path.Combine(Path.GetTempPath(),"PTGamingSK-WOLF-Private-"+Guid.NewGuid().ToString("N")):profileId==null?BaseFolder:Path.Combine(BaseFolder,"Profiles",profileId);
         Directory.CreateDirectory(folder);
         profileLabel=privateMode?"Súkromné okno":profileId==null?Read("profile.json",new LocalProfile("","Hlavný profil")).Name:Read("profile.json",new LocalProfile(profileId,"Nový profil")).Name;
-        Title = "WOLF Browser 1.11.0 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
+        Title = "WOLF Browser 1.11.1 | PTGamingSK"; Width=1280; Height=800; MinWidth=760; MinHeight=480;
         WindowStartupLocation=WindowStartupLocation.CenterScreen; // Native window style retains DWM animations while WindowChrome keeps the custom title bar.
         WindowStyle=WindowStyle.SingleBorderWindow; ResizeMode=ResizeMode.CanResize; AllowsTransparency=false;
         Background=Ink; Foreground=White; FontFamily=new FontFamily("Segoe UI"); FontSize=13;
@@ -158,7 +159,7 @@ internal sealed partial class Browser : Window
     {
         if(closing)return;
         CancelTabGesture();
-        bool openSettings=!privateMode&&IsSettingsAddress(url);
+        bool openSettings=!privateMode&&IsSettingsAddress(url);bool openPasswords=!privateMode&&IsPasswordManagerAddress(url);
         var t=new Tab{Pinned=pinned,PendingUrl=Allowed(url)?url:null};
         t.Web.DefaultBackgroundColor=System.Drawing.Color.FromArgb(16,18,20);
         t.Header=new Border { Width=190,Height=36,CornerRadius=new CornerRadius(9,9,0,0),Margin=new Thickness(1,0,2,0),Padding=new Thickness(9,0,3,0),Cursor=Cursors.Hand };
@@ -168,7 +169,7 @@ internal sealed partial class Browser : Window
         Grid.SetColumn(t.Title,1);row.Children.Add(t.Title);
         var x=Btn("×","Zavrieť kartu",()=>CloseTab(t),26);x.FontSize=15;t.CloseButton=x;Grid.SetColumn(x,2);row.Children.Add(x);
         t.Header.Child=row;ConfigureTab(t);
-        int pinnedCount=tabs.TakeWhile(x=>x.Pinned).Count();int insert=pinned?Math.Clamp(targetIndex??pinnedCount,0,pinnedCount):Math.Clamp(targetIndex??tabs.Count,pinnedCount,tabs.Count);tabs.Insert(insert,t);strip.Children.Insert(insert,t.Header);content.Children.Add(t.Web);t.HomePanel=BuildHome(t);content.Children.Add(t.HomePanel);ApplyPinned(t);SetHome(t,true);if(openSettings)AttachSettings(t,"Ty a WOLF");if(foreground||active==null){Select(t);t.Header.BringIntoView();}else RefreshTabVisibility();
+        int pinnedCount=tabs.TakeWhile(x=>x.Pinned).Count();int insert=pinned?Math.Clamp(targetIndex??pinnedCount,0,pinnedCount):Math.Clamp(targetIndex??tabs.Count,pinnedCount,tabs.Count);tabs.Insert(insert,t);strip.Children.Insert(insert,t.Header);content.Children.Add(t.Web);t.HomePanel=BuildHome(t);content.Children.Add(t.HomePanel);ApplyPinned(t);SetHome(t,true);if(openSettings)AttachSettings(t,"Ty a WOLF");else if(openPasswords)AttachPasswordManager(t,"Heslá");if(foreground||active==null){Select(t);t.Header.BringIntoView();}else RefreshTabVisibility();
         try
         {
             environment??=CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(folder,"WebView2"),options:new CoreWebView2EnvironmentOptions{AreBrowserExtensionsEnabled=!privateMode});
@@ -207,8 +208,8 @@ internal sealed partial class Browser : Window
     }
     static bool Allowed(string? s)=>Uri.TryCreate(s,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http")&&!string.IsNullOrEmpty(u.Host);
     string ResolveAddress(string input)=>Allowed(input)?input:!input.Any(char.IsWhiteSpace)&&(input.Contains('.')||input.StartsWith("localhost",StringComparison.OrdinalIgnoreCase))&&Allowed("https://"+input)?"https://"+input:SearchUrl(input);
-    void Go(){if(TryCommitSuggestion(false))return;if(active==null)return;string input=address.Text.Trim();if(IsSettingsAddress(input)&&!privateMode){ShowSettings();return;}if(input.Length==0){Home();return;}string dest=ResolveAddress(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
-    void OpenAddressInNewTab(){if(TryCommitSuggestion(true))return;string input=address.Text.Trim();string? dest=input.Length==0?null:!privateMode&&IsSettingsAddress(input)?"wolf://settings":ResolveAddress(input);_=AddTab(dest);}
+    void Go(){if(TryCommitSuggestion(false))return;if(active==null)return;string input=address.Text.Trim();if(IsSettingsAddress(input)&&!privateMode){ShowSettings();return;}if(IsPasswordManagerAddress(input)&&!privateMode){ShowPasswordVault();return;}if(input.Length==0){Home();return;}string dest=ResolveAddress(input);try{NavigateTab(active,dest);active.Web.Focus();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Adresa");}}
+    void OpenAddressInNewTab(){if(TryCommitSuggestion(true))return;string input=address.Text.Trim();string? dest=input.Length==0?null:!privateMode&&IsSettingsAddress(input)?"wolf://settings":!privateMode&&IsPasswordManagerAddress(input)?"wolf://password-manager":ResolveAddress(input);_=AddTab(dest);}
     void Home(){if(active!=null){active.PendingUrl=null;SetHome(active,true);}}
     void RefreshNav(){var c=Core;RefreshOmniboxAddress();site.Text=active?.SettingsPanel!=null?"WOLF":active?.PendingUrl?.StartsWith("https://",StringComparison.OrdinalIgnoreCase)==true?"HTTPS":active?.PendingUrl?.StartsWith("http://",StringComparison.OrdinalIgnoreCase)==true?"HTTP":"⌕";site.FontSize=site.Text.Length>1?10:17;site.ToolTip="Protokol adresy (nie potvrdenie bezpečnosti stránky)";back.IsEnabled=active?.IsHome==false;forward.IsEnabled=active?.SettingsPanel==null&&c?.CanGoForward==true;reload.IsEnabled=active?.SettingsPanel==null&&c!=null;RefreshBookmarkStar();}
     T Read<T>(string name,T fallback) where T:class {try{return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(folder,name)))??fallback;}catch{return fallback;}}

@@ -62,7 +62,7 @@ internal sealed partial class Browser
         card.Children.Add(new TextBlock{Text=profileLabel,Foreground=White,FontSize=18,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,3)});
         card.Children.Add(new TextBlock{Text="Lokálny profil WOLF",Foreground=Muted,FontSize=12,TextAlignment=TextAlignment.Center});
         stack.Children.Add(new Border{Background=B("#30363B"),CornerRadius=new CornerRadius(11),Child=card,Margin=new Thickness(0,0,0,7)});
-        Row("key","Heslá a automatické vypĺňanie",()=>ShowSettingsSection("Heslá a automatické vypĺňanie"));
+        Row("key","Heslá a automatické vypĺňanie",ShowPasswordVault);
         Row("sync","WOLF Sync",ShowWolfSync);
         Row("user","Upraviť profil",EditActiveProfile);
         Row("settings","Nastavenia profilu",ShowSettings);

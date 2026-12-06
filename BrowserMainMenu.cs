@@ -72,7 +72,7 @@ internal sealed partial class Browser
         Heading(privateMode?"Súkromné okno":"Tvoj WOLF");var account=Card();
         if(!privateMode){
             Group(account,"user",profileLabel,s=>{Item(s,"user","Používateľské profily",ShowProfiles);Item(s,"sync","WOLF Sync",ShowWolfSync);Item(s,"sync","Automatická synchronizácia",ShowAutoSync);});
-            Group(account,"key","Heslá a automatické vypĺňanie",s=>{Item(s,"key","Lokálny trezor hesiel (beta)",ShowPasswordVault);Item(s,"key","Nastavenia hesiel",ShowPasswordSettings);Item(s,"sync","Prenos hesiel z Chrome",ShowPasswordTransfer);});
+            Group(account,"key","Heslá a automatické vypĺňanie",s=>{Item(s,"key","Správca hesiel WOLF (beta)",ShowPasswordVault);Item(s,"key","Nastavenia hesiel",ShowPasswordSettings);Item(s,"sync","Prenos hesiel z Chrome",ShowPasswordTransfer);});
             Group(account,"history","História",s=>{Item(s,"history","Zobraziť históriu",()=>ShowPages(history,"História","history.json"),"Ctrl+H");Item(s,"reset","Obnoviť zatvorenú kartu",ReopenTab,"Ctrl+Shift+T");});
         }
         Item(account,"download","Stiahnuté súbory",ShowDownloads,"Ctrl+J");

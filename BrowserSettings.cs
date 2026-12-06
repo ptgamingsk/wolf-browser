@@ -8,12 +8,12 @@ namespace WolfBrowser;
 internal sealed partial class Browser
 {
     static bool IsSettingsAddress(string? value)=>string.Equals(value?.Trim().TrimEnd('/'),"wolf://settings",StringComparison.OrdinalIgnoreCase);
-    void RemoveSettings(Tab t){if(t.SettingsPanel==null)return;t.SettingsCleanup?.Invoke();content.Children.Remove(t.SettingsPanel);t.SettingsPanel=null;t.SettingsSelect=null;t.SettingsCleanup=null;}
+    void RemoveSettings(Tab t){if(t.SettingsPanel==null)return;t.SettingsCleanup?.Invoke();content.Children.Remove(t.SettingsPanel);t.SettingsPanel=null;t.InternalAddress=null;t.SettingsSelect=null;t.SettingsCleanup=null;}
     void ShowSettings()=>ShowSettingsSection("Ty a WOLF");
     void ShowSettingsSection(string initial)
     {
         if(privateMode||closing)return;
-        var existing=tabs.FirstOrDefault(x=>!x.Closed&&x.SettingsPanel!=null);
+        var existing=tabs.FirstOrDefault(x=>!x.Closed&&IsSettingsAddress(x.InternalAddress));
         if(existing!=null){Select(existing);existing.SettingsSelect?.Invoke(initial);existing.Header.BringIntoView();return;}
         _=OpenSettingsTab(initial);
     }
@@ -21,7 +21,7 @@ internal sealed partial class Browser
     {
         var creation=AddTab("wolf://settings");
         var t=active;
-        if(t?.SettingsPanel!=null)t.SettingsSelect?.Invoke(initial);
+        if(t!=null&&IsSettingsAddress(t.InternalAddress))t.SettingsSelect?.Invoke(initial);
         await creation;
     }
     static ControlTemplate SettingsButtonTemplate(bool selected=false)
@@ -39,7 +39,7 @@ internal sealed partial class Browser
     }
     void AttachSettings(Tab t,string initial)
     {
-        var root=new Grid{Background=Ink};t.SettingsPanel=root;content.Children.Add(root);t.Title.Text="Nastavenia";t.Header.ToolTip="wolf://settings";
+        var root=new Grid{Background=Ink};t.SettingsPanel=root;t.InternalAddress="wolf://settings";content.Children.Add(root);t.Title.Text="Nastavenia";t.Header.ToolTip="wolf://settings";
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
         root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(285)});
@@ -68,14 +68,14 @@ internal sealed partial class Browser
             switch(section){
                 case "Ty a WOLF":
                     Heading(section,"Spravuj svoj profil a prenášaj údaje medzi zariadeniami.");
-                    var profile=Card(profileLabel,"Lokálny profil WOLF. Automatická cloudová synchronizácia zatiaľ nie je dostupná.");
+                    var profile=Card(profileLabel,"Lokálny profil WOLF. Voliteľná synchronizácia záložiek cez cloudový priečinok.");
                     LinkButton(profile,"Používateľské profily",()=>OpenTool(ShowProfiles));
                     LinkButton(profile,"WOLF Sync – šifrovaný export a import",()=>OpenTool(ShowWolfSync));LinkButton(profile,"Automatická synchronizácia záložiek",()=>OpenTool(ShowAutoSync));
                     LinkButton(profile,"Import z Google Chrome",()=>OpenTool(ShowChromeImport));break;
                 case "Heslá a automatické vypĺňanie":
                     Heading(section,"Nastavenia uložených hesiel a formulárov v aktuálnom profile.");
                     var passwords=Card("Heslá a formuláre","Spravuje ich WebView2; nejde o synchronizáciu s Google účtom.");
-                    LinkButton(passwords,"Lokálny trezor hesiel (beta)",()=>OpenTool(ShowPasswordVault));LinkButton(passwords,"Nastavenia hesiel",()=>OpenTool(ShowPasswordSettings));LinkButton(passwords,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));break;
+                    LinkButton(passwords,"Správca hesiel WOLF (beta)",()=>OpenTool(ShowPasswordVault));LinkButton(passwords,"Nastavenia hesiel",()=>OpenTool(ShowPasswordSettings));LinkButton(passwords,"Prenos hesiel z Chrome",()=>OpenTool(ShowPasswordTransfer));break;
                 case "Súkromie a zabezpečenie":
                     Heading(section,"Ochrana pred sledovaním, história a údaje stránok.");
                     var privacy=Card("Ochrana súkromia");
