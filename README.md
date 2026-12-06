@@ -112,3 +112,6 @@ Natívna karta wolf://password-manager s navigáciou Heslá, Skontrolovať, Nast
 
 ## 1.11.2 – Automatická inštalácia pri zatvorení
 Po jednorazovom výslovnom povolení v O prehliadači si WOLF zapamätá súhlas s automatickou inštaláciou overených vydaní na tomto počítači. Nastavenie sa nesynchronizuje. Po stiahnutí a SHA-256 overení sa pripravené vydanie pri riadnom zatvorení posledného bežného okna spustí cez Windows Shell bez nového potvrdenia WOLF; bezpečnostná ochrana Windows zostáva. Ak prebieha sťahovanie alebo sú otvorené ďalšie procesy, aktualizácia sa odloží. Pri ďalšom spustení sa jednorazovo zobrazí WOLF Browser aktualizovaný až po overení, že beží cieľová alebo novšia verzia. Pri neúspechu sa hlásenie nezobrazí. Inštalátor nie je digitálne podpísaný. Praktický test s nasledujúcim vydaním je potrebný.
+
+## 1.11.3 – Kompaktnejší správca hesiel
+Nastavenia správcu hesiel používajú riadky s popisom vľavo a zelenými prepínačmi alebo malými obrysovými tlačidlami vpravo, bez veľkých tlačidiel pod textom. Zaoblené vyhľadávanie a ikonky navigácie. Nezmenené funkcie trezora a údaje; nepodporované funkcie zostávajú označené. Potrebný praktický vizuálny test.

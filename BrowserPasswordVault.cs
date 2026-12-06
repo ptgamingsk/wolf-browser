@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Microsoft.VisualBasic.FileIO;
@@ -55,24 +57,50 @@ internal sealed partial class Browser
         root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(250)});root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
         var header=new DockPanel{Background=Bar,LastChildFill=true,Margin=new Thickness(0,0,0,1)};
-        var brand=new TextBlock{Text="Správca hesiel WOLF",Foreground=Green,FontSize=21,FontWeight=FontWeights.SemiBold,Margin=new Thickness(18,18,24,18)};DockPanel.SetDock(brand,Dock.Left);header.Children.Add(brand);
-        var search=new TextBox{Background=Surface,Foreground=White,CaretBrush=White,BorderBrush=Hover,Padding=new Thickness(12,9,12,9),Margin=new Thickness(12,12,24,12),FontSize=15,ToolTip="Vyhľadať heslá podľa služby alebo mena"};
-        var searchWrap=new Grid{MaxWidth=710};searchWrap.Children.Add(search);
-        var hint=new TextBlock{Text="Vyhľadať heslá",Foreground=Muted,Margin=new Thickness(25,0,0,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};searchWrap.Children.Add(hint);header.Children.Add(searchWrap);
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,Width=250,Margin=new Thickness(18,0,0,0)};brand.Children.Add(MenuIcon("key",Green,22));brand.Children.Add(new TextBlock{Text="Správca hesiel WOLF",Foreground=White,FontSize=20,FontWeight=FontWeights.SemiBold,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center});DockPanel.SetDock(brand,Dock.Left);header.Children.Add(brand);
+        var search=new TextBox{Background=Brushes.Transparent,Foreground=White,CaretBrush=White,BorderThickness=new Thickness(0),Padding=new Thickness(34,7,12,7),FontSize=14,ToolTip="Vyhľadať heslá podľa služby alebo mena"};
+        var searchWrap=new Grid();searchWrap.Children.Add(search);var magnifier=MenuIcon("search",Muted,17);magnifier.HorizontalAlignment=HorizontalAlignment.Left;magnifier.Margin=new Thickness(12,0,0,0);magnifier.IsHitTestVisible=false;searchWrap.Children.Add(magnifier);
+        var hint=new TextBlock{Text="Vyhľadať heslá",Foreground=Muted,Margin=new Thickness(35,0,0,0),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};searchWrap.Children.Add(hint);header.Children.Add(new Border{Background=Hover,CornerRadius=new CornerRadius(18),Child=searchWrap,MaxWidth=710,Margin=new Thickness(14,10,24,10)});
         Grid.SetColumnSpan(header,2);root.Children.Add(header);
-        var nav=new StackPanel{Margin=new Thickness(10,12,10,12)};var navBorder=new Border{Background=Bar,Child=nav};Grid.SetRow(navBorder,1);root.Children.Add(navBorder);
-        var page=new StackPanel{Margin=new Thickness(24,22,24,30),MaxWidth=710};
+        var nav=new StackPanel{Margin=new Thickness(0,12,8,12)};var navBorder=new Border{Background=Bar,Child=nav};Grid.SetRow(navBorder,1);root.Children.Add(navBorder);
+        var page=new StackPanel{Margin=new Thickness(24,22,24,30),MaxWidth=690};
         var scroll=new ScrollViewer{Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Grid.SetRow(scroll,1);Grid.SetColumn(scroll,1);root.Children.Add(scroll);
         string selected=initial;var sections=new[]{"Heslá","Skontrolovať","Nastavenia"};
         var buttons=new Dictionary<string,Button>();
         void Label(string text,double size=14,Brush? color=null){var el=Detail(text,size);el.Foreground=color??White;page.Children.Add(el);}
         StackPanel Card(){var panel=new StackPanel();page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(10),Padding=new Thickness(18),Margin=new Thickness(0,0,0,12),Child=panel});return panel;}
         void TextLine(StackPanel target,string title,string? desc=null){var label=Detail(title,15);label.Margin=new Thickness(0,0,0,5);target.Children.Add(label);if(desc!=null){var detail=Detail(desc,13);detail.Foreground=Muted;target.Children.Add(detail);}}
-        void ActionLine(StackPanel target,string title,string description,string button,Action action){TextLine(target,title,description);target.Children.Add(SettingsAction(button,action));target.Children.Add(new Border{Height=1,Background=Hover,Margin=new Thickness(0,12,0,12)});}
+        void Separator(StackPanel target)=>target.Children.Add(new Border{Height=1,Background=B("#353B3F")});
+        DockPanel CompactRow(StackPanel target,string title,string? description,FrameworkElement? right)
+        {
+            var row=new DockPanel{LastChildFill=true,Margin=new Thickness(0),MinHeight=48};
+            var frame=new Border{Padding=new Thickness(19,13,19,13),Child=row};
+            if(right!=null){right.VerticalAlignment=VerticalAlignment.Center;right.Margin=new Thickness(18,0,0,0);DockPanel.SetDock(right,Dock.Right);row.Children.Add(right);}
+            var labels=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            labels.Children.Add(new TextBlock{Text=title,Foreground=White,FontSize=14,TextWrapping=TextWrapping.Wrap});
+            if(description!=null)labels.Children.Add(new TextBlock{Text=description,Foreground=B("#BAC2C7"),FontSize=12.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,0)});
+            row.Children.Add(labels);target.Children.Add(frame);Separator(target);return row;
+        }
+        Button CompactAction(string label,Action action,bool danger=false)
+        {
+            var button=new Button{Content=label,FontSize=12.5,Foreground=danger?B("#FFB0A3"):B("#A2FF80"),Background=Brushes.Transparent,BorderBrush=danger?B("#A35C55"):B("#598C4D"),BorderThickness=new Thickness(1),Padding=new Thickness(12,6,12,6),MinHeight=32,Cursor=System.Windows.Input.Cursors.Hand};
+            var frame=new FrameworkElementFactory(typeof(Border));frame.SetValue(Border.CornerRadiusProperty,new CornerRadius(17));frame.SetBinding(Border.BorderBrushProperty,new Binding("BorderBrush"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});frame.SetBinding(Border.BorderThicknessProperty,new Binding("BorderThickness"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});frame.SetBinding(Border.PaddingProperty,new Binding("Padding"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});frame.SetBinding(Border.BackgroundProperty,new Binding("Background"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty,HorizontalAlignment.Center);frame.AppendChild(presenter);
+            var template=new ControlTemplate(typeof(Button)){VisualTree=frame};var hover=new Trigger{Property=UIElement.IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Control.BackgroundProperty,B("#303C32")));template.Triggers.Add(hover);button.Template=template;button.Click+=(_,_)=>action();return button;
+        }
+        ToggleButton CompactToggle(bool value)
+        {
+            var button=new ToggleButton{IsChecked=value,Width=40,Height=24,Cursor=System.Windows.Input.Cursors.Hand};
+            var track=new FrameworkElementFactory(typeof(Border));track.Name="Track";track.SetValue(Border.BackgroundProperty,B("#454B50"));track.SetValue(Border.BorderBrushProperty,B("#6C7378"));track.SetValue(Border.BorderThicknessProperty,new Thickness(1));track.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));track.SetValue(Border.PaddingProperty,new Thickness(3));
+            var knob=new FrameworkElementFactory(typeof(Border));knob.Name="Knob";knob.SetValue(Border.BackgroundProperty,B("#C2C9CD"));knob.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));knob.SetValue(FrameworkElement.WidthProperty,16d);knob.SetValue(FrameworkElement.HeightProperty,16d);knob.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);knob.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);track.AppendChild(knob);
+            var template=new ControlTemplate(typeof(ToggleButton)){VisualTree=track};var on=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};on.Setters.Add(new Setter(Border.BackgroundProperty,B("#38662B"),"Track"));on.Setters.Add(new Setter(Border.BorderBrushProperty,Green,"Track"));on.Setters.Add(new Setter(Border.BackgroundProperty,Green,"Knob"));on.Setters.Add(new Setter(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right,"Knob"));template.Triggers.Add(on);
+            button.Template=template;return button;
+        }
+        void ActionLine(StackPanel target,string title,string description,string button,Action action,bool danger=false)=>CompactRow(target,title,description,CompactAction(button,action,danger));
         void Option(StackPanel target,string title,string description,bool value,Action<bool> apply){
-            var cb=new CheckBox{Content=title,Foreground=White,FontSize=15,IsChecked=value,Margin=new Thickness(0,7,0,4)};
+            var cb=CompactToggle(value);cb.ToolTip=title;
+            System.Windows.Automation.AutomationProperties.SetName(cb,title);
             cb.Click+=(_,_)=>{apply(cb.IsChecked==true);Save("settings.json",preferences);foreach(var tab in tabs.Where(x=>x.Initialized&&!x.Closed))try{tab.Web.CoreWebView2.Profile.IsPasswordAutosaveEnabled=preferences.SavePasswords;tab.Web.CoreWebView2.Profile.IsGeneralAutofillEnabled=preferences.Autofill;}catch{}};
-            target.Children.Add(cb);var detail=Detail(description,13);detail.Foreground=Muted;target.Children.Add(detail);target.Children.Add(new Border{Height=1,Background=Hover,Margin=new Thickness(0,8,0,8)});
+            CompactRow(target,title,description,cb);
         }
         void Notice(string message)=>MessageBox.Show(this,message,"Správca hesiel WOLF");
         void Run(Action action){try{action();}catch(Exception ex){Notice("Operácia sa nepodarila: "+ex.Message);}}
@@ -81,7 +109,7 @@ internal sealed partial class Browser
             if(t.Closed)return;
             selected=sections.Contains(section)?section:"Heslá";page.Children.Clear();scroll.ScrollToTop();
             foreach(var pair in buttons){pair.Value.Background=pair.Key==selected?B("#283B2A"):Brushes.Transparent;pair.Value.Foreground=pair.Key==selected?Green:White;}
-            search.IsEnabled=selected=="Heslá";Label(selected,23);
+            search.IsEnabled=true;Label(selected,21);
             if(selected=="Heslá"){
                 Label("Lokálne uložené heslá • beta. Trezor je oddelený od automaticky ukladaných hesiel WebView2. Nepoužívaj ho zatiaľ na citlivé účty.",13,Muted);
                 page.Children.Add(SettingsAction("Pridať heslo",()=>EditVaultEntry(null,()=>ShowPage("Heslá"))));
@@ -108,18 +136,18 @@ internal sealed partial class Browser
                     result.Text=$"Skontrolovaných: {all.Count-unreadable}\nKratších než 12 znakov: {shortCount}\nOpakovane použitých: {seen.Values.Where(x=>x>1).Sum()}\nNečitateľných: {unreadable}\nNejde o kontrolu úniku hesiel.";
                 })));card.Children.Add(result);
             }else{
-                var card=Card();
+                var card=new StackPanel();page.Children.Add(new Border{Background=Surface,CornerRadius=new CornerRadius(9),ClipToBounds=true,Child=card,Margin=new Thickness(0,0,0,12)});
                 Option(card,"Ponúkať ukladanie hesiel","Používa vstavané ukladanie WebView2. Tieto záznamy sa nezobrazujú v lokálnom trezore.",preferences.SavePasswords,v=>preferences=preferences with{SavePasswords=v});
                 Option(card,"Automaticky vypĺňať bežné údaje formulárov","Nastavenie WebView2; nejde o automatické prihlasovanie WOLF.",preferences.Autofill,v=>preferences=preferences with{Autofill=v});
-                TextLine(card,"Šifrovanie v zariadení","Trezor používa Windows DPAPI pre aktuálny účet. Iné programy rovnakého používateľa môžu mať prístup. Bez nezávislého bezpečnostného auditu.");
+                CompactRow(card,"Šifrovanie v zariadení","Trezor používa Windows DPAPI. Iné programy rovnakého používateľa môžu mať prístup. Bez nezávislého bezpečnostného auditu.",MenuIcon("shield",Muted,18));
                 ActionLine(card,"Importovať heslá","Ručný import CSV z Chrome do lokálneho trezora; súbor sa neposiela na internet.","Vybrať súbor",()=>Run(()=>ImportVaultCsv()));
                 ActionLine(card,"Export hesiel","CSV nie je šifrovaný. Ulož ho iba do bezpečného lokálneho priečinka a po prenose ho vymaž.","Exportovať CSV",()=>Run(()=>ExportVaultCsv()));
-                TextLine(card,"Windows Hello a prístupové kľúče","Správa v rámci WOLF zatiaľ nie je podporovaná. Automatické prihlásenie, zmena uniknutého hesla a kontrola únikov tiež nie sú implementované.");
-                ActionLine(card,"Vymazať všetky údaje trezora","Odstráni ručne uložené záznamy WOLF; nemení heslá WebView2 ani heslá na iných zariadeniach.","Vymazať údaje",()=>Run(()=>{if(MessageBox.Show(this,"Natrvalo vymazať všetky záznamy lokálneho trezora?","WOLF",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes){ChangeVault(v=>v.Clear());Notice("Lokálny trezor bol vymazaný.");}}));
+                CompactRow(card,"Windows Hello a prístupové kľúče","Zatiaľ nepodporované. Automatické prihlasovanie, zmena uniknutého hesla a kontrola únikov tiež nie sú implementované.",null);
+                ActionLine(card,"Vymazať všetky údaje trezora","Odstráni ručne uložené záznamy WOLF; nemení heslá WebView2 ani heslá na iných zariadeniach.","Vymazať údaje",()=>Run(()=>{if(MessageBox.Show(this,"Natrvalo vymazať všetky záznamy lokálneho trezora?","WOLF",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes){ChangeVault(v=>v.Clear());Notice("Lokálny trezor bol vymazaný.");}}),true);
             }
         }
-        foreach(var section in sections){var b=SettingsAction(section,()=>ShowPage(section));b.Background=Brushes.Transparent;buttons[section]=b;nav.Children.Add(b);}
-        search.TextChanged+=(_,_)=>{hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;if(selected=="Heslá")ShowPage("Heslá");};
+        foreach(var section in sections){var b=SettingsAction(section,()=>ShowPage(section));b.Background=Brushes.Transparent;b.MinHeight=42;b.Margin=new Thickness(0,2,0,2);b.Padding=new Thickness(18,9,12,9);var line=new DockPanel();var glyph=MenuIcon(section=="Heslá"?"key":section=="Skontrolovať"?"shield":"settings",Muted,18);glyph.Margin=new Thickness(0,0,16,0);DockPanel.SetDock(glyph,Dock.Left);line.Children.Add(glyph);line.Children.Add(new TextBlock{Text=section,FontSize=14,VerticalAlignment=VerticalAlignment.Center});b.Content=line;buttons[section]=b;nav.Children.Add(b);}
+        search.TextChanged+=(_,_)=>{hint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;if(search.Text.Length>0||selected=="Heslá")ShowPage("Heslá");};
         t.SettingsSelect=ShowPage;ShowPage(initial);
     }
     void EditVaultEntry(VaultEntry? existing,Action refresh)
