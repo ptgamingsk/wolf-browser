@@ -17,7 +17,9 @@ A = {"url":"https://example.com/", "title":"First test"}
 B = {"url":"https://example.org/", "title":"Second test"}
 
 SCRIPT = """
-const [seed, entries, done] = arguments;
+const seed = JSON.parse(arguments[0]);
+const entries = JSON.parse(arguments[1]);
+const done = arguments[arguments.length - 1];
 (async () => {
   const {PlacesUtils} = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   const b = PlacesUtils.bookmarks;
@@ -31,9 +33,14 @@ const [seed, entries, done] = arguments;
     throw Error("Unexpected test folder");
   async function list() {
     const result = [];
-    await b.fetch({parentGuid:guid}, item => {
+    const current = await b.fetch(guid);
+    if (!current || !Number.isInteger(current.childCount) || current.childCount > 5000)
+      throw Error("Unexpected test folder child count");
+    for (let index = 0; index < current.childCount; index++) {
+      const item = await b.fetch({parentGuid:guid,index});
+      if (!item) throw Error("Missing child at index " + index);
       if (item.type === b.TYPE_BOOKMARK) result.push({url:item.url.href, title:item.title});
-    });
+    }
     return result;
   }
   if (entries) {
@@ -104,19 +111,28 @@ def cycle(exe, profile, directory, device, seed, port):
             call("WebDriver:NewSession",{})
             call("Marionette:SetContext",{"value":"chrome"})
             def places(entries):
-                value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[seed,entries],
+                value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[json.dumps(seed),json.dumps(entries)],
                     "newSandbox":True,"sandbox":"default"}).get("value",{})
                 if "error" in value or "bookmarks" not in value:
                     raise RuntimeError(str(value))
                 return value["bookmarks"]
             local = places(None)
+            print(f"{profile.name} export: {local}; files: {[p.name for p in directory.glob('*.wbs')]}",flush=True)
+            assert seed in local, f"Missing seed bookmark: {local}"
             request = {"directory":str(directory),"deviceId":device,
                        "passphrase":"synthetic-only-gecko-roundtrip-secret","local":local}
             bridge = Path(__file__).with_name("ci-exchange.mjs")
             output = subprocess.run(["node",str(bridge)],input=json.dumps(request),text=True,
                                     capture_output=True,check=True,timeout=60)
             merged = json.loads(output.stdout)
+            print(f"{profile.name} merged: {merged}",flush=True)
+            expected = {item["url"] for item in local}
+            if len(list(directory.glob("*.wbs"))) == 2:
+                expected.update([A["url"], B["url"]])
+            assert {item["url"] for item in merged} == expected, f"Transport mismatch: {merged}"
             result = places(merged)
+            print(f"{profile.name} imported: {result}",flush=True)
+            assert sorted(result,key=lambda x:x["url"]) == sorted(merged,key=lambda x:x["url"]), "Gecko import mismatch"
             call("Marionette:Quit",{"flags":["eAttemptQuit"]})
             process.wait(timeout=45)
             print(f"Finished test profile {profile.name} on port {port}",flush=True)
@@ -149,7 +165,7 @@ if __name__ == "__main__":
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
         result = cycle(exe,one,shared,d1,A,28283)
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
-        result = cycle(exe,two,shared,d2,B)
+        result = cycle(exe,two,shared,d2,B,28284)
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
         assert len(list(shared.glob("*.wbs"))) == 2
         print("Real WOLF Gecko test profiles exchanged synthetic bookmarks without duplicates.")
