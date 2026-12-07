@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>wolf-update-controller</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../google-helper/NativeUpdate.cs" Link="NativeUpdate.cs" />
+    <Compile Include="../google-helper/UpdateHandoff.cs" Link="UpdateHandoff.cs" />
+  </ItemGroup>
+</Project>

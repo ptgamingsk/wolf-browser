@@ -1,0 +1,219 @@
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+internal static partial class Program
+{
+    // Owner-provided public verification key. Private key stays offline.
+    // Never trust a key downloaded alongside a manifest.
+    static readonly bool NativeUpdateActivationApproved=false;
+    const string NativeUpdatePublicKeyPem=@"-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxANVjj5IHSaijtdoj3L6
+SAcoVKrUq+Y1P7mfGJ7D9P8r8oCSQeYes8IF6qEb39HHzouu5or4UbMmp8Un70zT
+nU6xB1xzysenjiXKgNBsH30VYp9FcsBpPPZ6O4zUYvCmZUWyYE3OkcOstkiZwVEj
+7ETqnjxVDfKCskF4Y5iBRDJ9j41BFMyTyCgwo+PF0IzX2wiPqS8fKB9pINAH/Z0O
+8nYyTRtsy1zoCDcdbwxor1Egcw5yDffqlUGH0AXUW0SsrRQY2qBndti7M6/+eUdK
+zvLAU1vwvQ3M5smPXATFVrqafvdQP7Pl4EzgPae9hpKjUacvyAk3T0y/H0KVtosX
+4rPApeWApVoednPaUc1Pn9EsUTQOOXzB6mzeBx5BYBGoLs6CpzfY7CV7/tx+Izf4
+kVxawQ+NJa/2dT+NiWxhlf4VRNFNbHpr4BdlX3ZY/MlytF5ss2YI/wIZ207Fyo6m
+bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
+-----END PUBLIC KEY-----";
+    const string NativeReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases/";
+    const string NativeManifestUrl=NativeReleaseRoot+"latest/download/wolf-update-native.json";
+    const long NativeMaxSetup=1024L*1024*1024;
+    sealed record NativeRelease(string Version,long Size,string Sha256,string Url);
+    static bool ValidUpdateVersion(string? v)=>v!=null&&Regex.IsMatch(v,@"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$");
+    static string? InstalledUpdateVersion()
+    {
+        try {
+            var p=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","wolf-update-version.txt"));
+            if(!File.Exists(p)||new FileInfo(p).Length>32||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return null;
+            var v=File.ReadAllText(p).Trim();
+            return ValidUpdateVersion(v)?v:null;
+        }catch{return null;}
+    }
+    static bool NativeUpdateEnabled(string root)
+    {
+        if(!NativeUpdateActivationApproved||NativeUpdatePublicKeyPem.Length==0)return false;
+        try {
+            var p=Path.Combine(root,"wolf-update-enabled.txt");
+            return File.Exists(p)&&new FileInfo(p).Length<=8&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0&&File.ReadAllText(p).Trim()=="1";
+        }catch{return false;}
+    }
+    static void StartNativeUpdateCheck(string root)
+    {
+        if(!NativeUpdateEnabled(root))return;
+        try {
+            var exe=Environment.ProcessPath;
+            if(exe==null)return;
+            using var worker=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,
+                ArgumentList={"--native-update-check"}});
+        }catch{} // Browser launch remains independent of network and updater failures.
+    }
+    // The independently installed controller lives outside the replaceable browser.
+    // Do not download or execute arbitrary controller paths from release metadata.
+    static void StartExternalUpdateController(string root,bool recover)
+    {
+        if(!NativeUpdateEnabled(root))return;
+        try {
+            var dir=Path.Combine(root,"UpdateController");
+            var exe=Path.Combine(dir,"wolf-update-controller.exe");
+            if(!File.Exists(exe)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0||
+               (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return;
+            using var worker=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,
+                WorkingDirectory=dir,ArgumentList={recover?"--recover":"--apply"}});
+        }catch{}
+    }
+    static bool ExactUpdateFields(JsonElement e,params string[] fields)
+    {
+        if(e.ValueKind!=JsonValueKind.Object)return false;
+        var names=e.EnumerateObject().Select(x=>x.Name).ToArray();
+        return names.Length==fields.Length&&names.Distinct(StringComparer.Ordinal).Count()==fields.Length&&fields.All(x=>names.Contains(x,StringComparer.Ordinal));
+    }
+    static NativeRelease? VerifyNativeManifest(byte[] input,RSA publicKey,string current,long now)
+    {
+        if(input.Length>32768||!ValidUpdateVersion(current)||publicKey.KeySize<3072)throw new InvalidDataException("Invalid update metadata");
+        using var outer=JsonDocument.Parse(input);
+        var e=outer.RootElement;
+        if(!ExactUpdateFields(e,"payload","signature"))throw new InvalidDataException("Invalid envelope");
+        var payload=Convert.FromBase64String(e.GetProperty("payload").GetString()!);
+        var sig=Convert.FromBase64String(e.GetProperty("signature").GetString()!);
+        if(payload.Length>16384||sig.Length!=publicKey.KeySize/8||
+            !publicKey.VerifyData(payload,sig,HashAlgorithmName.SHA256,RSASignaturePadding.Pss))
+            throw new CryptographicException("Invalid update signature");
+        using var doc=JsonDocument.Parse(payload);
+        var m=doc.RootElement;
+        if(!ExactUpdateFields(m,"schema","product","channel","architecture","version","issuedAt","expiresAt","size","sha256","url")||
+            m.GetProperty("schema").GetInt32()!=1||Field(m,"product")!="WOLF Browser"||
+            Field(m,"channel")!="experimental"||Field(m,"architecture")!="win-x64")
+            throw new InvalidDataException("Invalid update identity");
+        var v=Field(m,"version");
+        var issued=m.GetProperty("issuedAt").GetInt64();var expires=m.GetProperty("expiresAt").GetInt64();
+        var size=m.GetProperty("size").GetInt64();var hash=Field(m,"sha256");var url=Field(m,"url");
+        if(!ValidUpdateVersion(v)||issued<0||issued>now+300000||expires<=now||expires<=issued||expires-issued>604800000||
+            size<1||size>NativeMaxSetup||!Regex.IsMatch(hash,@"^[a-f0-9]{64}$")||
+            url!=NativeReleaseRoot+"download/v"+v+"/WOLF-Browser-Setup-x64.exe")throw new InvalidDataException("Invalid update fields");
+        return Version.Parse(v)>Version.Parse(current)?new NativeRelease(v,size,hash,url):null;
+    }
+    static bool AllowedNativeUri(Uri u)=>u.Scheme=="https"&&u.IsDefaultPort&&u.UserInfo.Length==0&&u.Fragment.Length==0&&
+        ((u.Host=="github.com"&&u.AbsolutePath.StartsWith("/ptgamingsk/wolf-browser/releases/",StringComparison.Ordinal))||
+        u.Host=="release-assets.githubusercontent.com"||u.Host=="objects.githubusercontent.com");
+    static async Task<HttpResponseMessage> NativeGet(HttpClient http,string url,CancellationToken ct)
+    {
+        var uri=new Uri(url);
+        for(int i=0;i<5;i++){
+            if(!AllowedNativeUri(uri))throw new InvalidDataException("Unsafe update origin");
+            var res=await http.GetAsync(uri,HttpCompletionOption.ResponseHeadersRead,ct);
+            if((int)res.StatusCode is 301 or 302 or 303 or 307 or 308){
+                using(res){uri=new Uri(uri,res.Headers.Location??throw new InvalidDataException("Missing redirect"));}
+                continue;
+            }
+            if(!res.IsSuccessStatusCode){res.Dispose();throw new HttpRequestException("Update download failed");}
+            return res;
+        }
+        throw new InvalidDataException("Too many redirects");
+    }
+    static async Task<byte[]> NativeBounded(Stream input,int max,CancellationToken ct)
+    {
+        using var output=new MemoryStream();
+        var buf=new byte[8192];
+        while(true){var n=await input.ReadAsync(buf,ct);if(n==0)break;if(output.Length+n>max)throw new InvalidDataException("Metadata too large");output.Write(buf,0,n);}
+        return output.ToArray();
+    }
+    static async Task<string> StageNative(Stream input,NativeRelease release,string dir,CancellationToken ct)
+    {
+        Directory.CreateDirectory(dir);
+        if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unsafe staging directory");
+        var path=Path.Combine(dir,"wolf-"+release.Version+"-"+Guid.NewGuid().ToString("N")+".pending");
+        bool created=false,ok=false;
+        try{
+            await using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
+                created=true;using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                var buf=new byte[65536];long size=0;
+                while(true){var n=await input.ReadAsync(buf,ct);if(n==0)break;size+=n;if(size>release.Size)throw new InvalidDataException("Installer size mismatch");
+                    hash.AppendData(buf,0,n);await file.WriteAsync(buf.AsMemory(0,n),ct);}
+                if(size!=release.Size||Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()!=release.Sha256)throw new InvalidDataException("Installer integrity mismatch");
+                file.Flush(true);
+            }
+            ok=true;return path;
+        }finally{if(created&&!ok)try{File.Delete(path);}catch{}}
+    }
+    static async Task<int> NativeUpdateCheck(string root)
+    {
+        if(!NativeUpdateEnabled(root))return 0;
+        var current=InstalledUpdateVersion();if(current==null)return 2;
+        try{
+            var dir=Path.Combine(root,"UpdateLab");Directory.CreateDirectory(dir);
+            if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return 2;
+            using var gate=new FileStream(Path.Combine(dir,"check.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+            using var key=RSA.Create();key.ImportFromPem(NativeUpdatePublicKeyPem);
+            using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            // Durable handoff: verify existing receipt and bytes before accepting pending state.
+            if(File.Exists(PendingReceipt(dir))){
+                await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+                StartExternalUpdateController(root,false);
+                return 0;
+            }
+            // Orphaned downloads cannot authorize an install. Leave them for reviewed cleanup.
+            if(Directory.EnumerateFiles(dir,"*.pending").Any())return 2;
+            using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(30)};
+            using var manifest=await NativeGet(http,NativeManifestUrl,ct.Token);
+            var bytes=await NativeBounded(await manifest.Content.ReadAsStreamAsync(ct.Token),32768,ct.Token);
+            var release=VerifyNativeManifest(bytes,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if(release==null)return 0;
+            using var response=await NativeGet(http,release.Url,ct.Token);
+            var staged=await StageNative(await response.Content.ReadAsStreamAsync(ct.Token),release,dir,ct.Token);
+            try{WritePendingReceipt(dir,staged,bytes);}catch{File.Delete(staged);throw;}
+            await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+            StartExternalUpdateController(root,false); // Still hard-disabled until release review.
+            return 0;
+        }catch{return 2;}
+    }
+    static bool ConsumeUpdateNotice(string root,string? installed)
+    {
+        if(!ValidUpdateVersion(installed))return false;
+        var p=Path.Combine(root,"wolf-update-notice.txt");var consumed=p+"."+Guid.NewGuid().ToString("N")+".consumed";
+        try{
+            if(!File.Exists(p)||new FileInfo(p).Length>32||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return false;
+            File.Move(p,consumed);
+            return File.ReadAllText(consumed).Trim()==installed;
+        }catch{return false;}finally{try{File.Delete(consumed);}catch{}}
+    }
+    static void ShowUpdateNotice(string root)
+    {
+        var installed=InstalledUpdateVersion();
+        if(!ConsumeUpdateNotice(root,installed))return;
+        try{MessageBox.Show("WOLF Browser bol aktualizovaný\n\nVerzia "+installed+"\nPTGamingSK","WOLF Update",MessageBoxButtons.OK,MessageBoxIcon.Information);}catch{}
+    }
+    static async Task<bool> NativeUpdateSelfTest()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"wolf-native-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        try{
+            using var pinned=RSA.Create();pinned.ImportFromPem(NativeUpdatePublicKeyPem);
+            if(pinned.KeySize!=3072||Convert.ToHexString(SHA256.HashData(pinned.ExportSubjectPublicKeyInfo())).ToLowerInvariant()!="d28362d3ee8549b353bf087dcfef0b3e28e78cb5fdff661f1bff0e24fc4cfb34")return false;
+            using var key=RSA.Create(3072);
+            var bytes=Encoding.UTF8.GetBytes("synthetic setup, never executable");
+            long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var payload=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,product="WOLF Browser",channel="experimental",architecture="win-x64",version="0.3.1",issuedAt=now-1000,expiresAt=now+60000,size=bytes.Length,sha256=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),url=NativeReleaseRoot+"download/v0.3.1/WOLF-Browser-Setup-x64.exe"});
+            var sig=key.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
+            byte[] Envelope(byte[] signature)=>JsonSerializer.SerializeToUtf8Bytes(new{payload=Convert.ToBase64String(payload),signature=Convert.ToBase64String(signature)});
+            var envelope=Envelope(sig);
+            var release=VerifyNativeManifest(envelope,key,"0.3.0",now);
+            if(release==null||VerifyNativeManifest(envelope,key,"0.3.1",now)!=null)return false;
+            if(!await HandoffSelfTest(root,key,envelope,release,bytes,now))return false;
+            sig[0]^=1;try{VerifyNativeManifest(Envelope(sig),key,"0.3.0",now);return false;}catch(CryptographicException){}
+            var path=await StageNative(new MemoryStream(bytes),release,root,CancellationToken.None);
+            if(!File.ReadAllBytes(path).SequenceEqual(bytes))return false;
+            try{await StageNative(new MemoryStream(new byte[bytes.Length]),release,root,CancellationToken.None);return false;}catch(InvalidDataException){}
+            if(Directory.GetFiles(root,"*.pending").Length!=1)return false;
+            File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.1");
+            if(!ConsumeUpdateNotice(root,"0.3.1")||ConsumeUpdateNotice(root,"0.3.1"))return false;
+            File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.0");
+            return !ConsumeUpdateNotice(root,"0.3.1")&&!NativeUpdateEnabled(root)&&!AllowedNativeUri(new Uri("https://evil.example/"));
+        }finally{Directory.Delete(root,true);}
+    }
+}

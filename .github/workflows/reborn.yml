@@ -1,7 +1,7 @@
-name: WOLF Browser - Stability lab build
+name: WOLF Browser - unified integration 0.4.0
 on:
   push:
-    branches: [wolf-stability-lab]
+    branches: [wolf-integration-lab]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test existing Update and Sync modules together
+        shell: pwsh
+        run: |
+          node --test update-lab/*.test.mjs sync-lab/*.test.mjs
+          if ($LASTEXITCODE) { throw 'Update or Sync module tests failed' }
       - name: Test WOLF source patch
         run: python -m unittest discover -s tools -p "test_*.py" -v
       - name: Check profile menu JavaScript syntax
@@ -41,6 +49,15 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Google helper / profile launcher self-test failed' }
           $p = Start-Process C:\wolf-google\wolf-google.exe -ArgumentList '--picker-self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Profile picker data and preferences self-test failed' }
+      - name: Build and verify disabled native update controller
+        shell: pwsh
+        run: |
+          dotnet publish tools/update-controller/WolfUpdateController.csproj -c Release -r win-x64 --self-contained true -o C:\wolf-controller
+          if ($LASTEXITCODE) { throw 'Controller compilation failed' }
+          foreach ($case in @(@{Exe='C:\wolf-google\wolf-google.exe';Arg='--native-update-self-test'},@{Exe='C:\wolf-controller\wolf-update-controller.exe';Arg='--self-test'})) {
+            $p = Start-Process $case.Exe -ArgumentList $case.Arg -PassThru
+            if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) { throw "Native test failed: $($case.Arg)" }
+          }
       - name: Build pinned Windows resource editor
         shell: pwsh
         run: |
@@ -149,6 +166,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Locale branding failed' }
           python tools/apply_wolf_settings.py C:\wolf-gecko $l10n
           if ($LASTEXITCODE) { throw 'WOLF settings patch failed' }
+          python tools/apply_wolf_sync.py C:\wolf-gecko $l10n
+          if ($LASTEXITCODE) { throw 'WOLF Sync preview patch failed' }
       - name: Restore Mozilla download caches
         id: moz-cache
         uses: actions/cache/restore@v4
@@ -276,10 +295,18 @@ jobs:
             python tools/verify_ui.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe "$env:RUNNER_TEMP\wolf-ui-$locale" --locale $locale --expected-locale $locale
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+      - name: Test both native feature groups against this exact build
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          python tools/test_native_features.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe
+          if ($LASTEXITCODE) { throw 'Password or download integration failed' }
+          python sync-lab/test-real-gecko.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe
+          if ($LASTEXITCODE) { throw 'Synthetic bookmark roundtrip failed' }
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-Gecko-Windows-experimental
+          name: WOLF-Browser-0.4.0-integrated-experimental
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
@@ -293,7 +320,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
-          & $iscc 'installer\WolfReborn.iss'
+          & $iscc '/DAppVersion=0.4.0' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           if (!(Test-Path 'installer-output\WOLF-Browser-Setup-x64.exe')) { throw 'Setup missing' }
       - name: Test Slovak and Czech installer and installed executable
@@ -339,6 +366,27 @@ jobs:
             if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Installed browser launch timed out' }
             if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Installed browser smoke test failed' }
           }
+          # Controller must be installed outside browser binaries. Both entry
+          # points must remain inert even with a local opt-in marker.
+          $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
+          $controller = Join-Path $root 'UpdateController\wolf-update-controller.exe'
+          if (!(Test-Path $controller)) { throw 'Installed controller missing' }
+          $marker = Join-Path $root 'wolf-update-enabled.txt'
+          Set-Content $marker '1' -Encoding ascii -NoNewline
+          try {
+            foreach ($arg in @('--self-test','--apply','--recover')) {
+              $p = Start-Process $controller -ArgumentList $arg -PassThru
+              if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) { throw "Installed controller check failed: $arg" }
+            }
+            $helper = Join-Path $env:RUNNER_TEMP 'wolf-installed-czech\wolf-google\wolf-google.exe'
+            $p = Start-Process $helper -ArgumentList '--native-update-check' -PassThru
+            if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0) { throw 'Disabled updater check failed' }
+            if ((Test-Path (Join-Path $root 'UpdateLab')) -or (Test-Path (Join-Path $root 'wolf-update-transaction.json'))) { throw 'Disabled updater unexpectedly staged or installed content' }
+          } finally { Remove-Item $marker -Force }
+          foreach ($language in @('slovak','czech')) {
+            $marker = Join-Path $env:RUNNER_TEMP "wolf-installed-$language\wolf-update-version.txt"
+            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.0') { throw 'Wrong integrated setup version' }
+          }
           # Verify both profile directories and exercise Gecko independently.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
           $exe = Join-Path $env:RUNNER_TEMP 'wolf-installed-czech\firefox.exe'
@@ -370,7 +418,7 @@ jobs:
       - name: Upload Setup only after installation tests
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-Setup-x64-experimental
+          name: WOLF-Browser-0.4.0-integrated-Setup-x64-experimental
           path: installer-output/
           if-no-files-found: error
           retention-days: 7

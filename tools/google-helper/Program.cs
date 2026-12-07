@@ -76,8 +76,18 @@ internal static partial class Program
         var start=new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)!};
         start.ArgumentList.Add("-profile");
         start.ArgumentList.Add(profile);
-        using var process=Process.Start(start);
-        return process==null ? 2 : 0;
+        // Coordinate all normal WOLF launches with the external installer.
+        // Hold the gate only until the browser has actually been started.
+        using(var launchGate=TryAcquireUpdateLaunchGate(root))
+        {
+            if(launchGate==null) return 12;
+            if(UpdateRecoveryRequired(root)) return 13;
+            using var process=Process.Start(start);
+            if(process==null) return 2;
+        }
+        StartNativeUpdateCheck(root);
+        ShowUpdateNotice(root);
+        return 0;
     }
     static bool ProfileSelfTest()
     {
@@ -115,7 +125,23 @@ internal static partial class Program
         {
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
             if(args.Length==1 && (args[0]=="launch" || args[0]=="picker"))
+            {
+                // Refuse unresolved transactions before showing any interactive UI.
+                using(var entryGate=TryAcquireUpdateLaunchGate(root))
+                {
+                    if(entryGate==null)return 12;
+                    if(UpdateRecoveryRequired(root)){StartExternalUpdateController(root,true);return 13;}
+                }
+                // LaunchBrowser rechecks under its own gate after profile selection.
                 return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);
+            }
+            if(args.Length==1 && args[0]=="--update-launch-gate-test") { using var launchProbeGate=TryAcquireUpdateLaunchGate(root); return launchProbeGate==null?12:0; }
+            if(args.Length==1 && args[0]=="--update-recovery-probe") return UpdateRecoveryRequired(root)?13:0;
+            if(args.Length==1 && args[0]=="--native-update-self-test") return await NativeUpdateSelfTest() ? 0 : 1;
+            if(args.Length==1 && args[0]=="--native-update-check") return await NativeUpdateCheck(root);
+            if(args.Length==1 && args[0]=="--update-notice-status") return ConsumeUpdateNotice(root,InstalledUpdateVersion()) ? 0 : 2;
+            if(args.Length==1 && args[0]=="--update-preflight") return UpdatePreflight();
+            if(args.Length==1 && args[0]=="--update-status") return UpdateStatus();
             if(args.Length==1 && args[0]=="--picker-self-test") return PickerSelfTest() ? 0 : 1;
             if(args.Length==2 && args[0]=="--check-profile") return ChooseProfile(root)==args[1] ? 0 : 1;
             if(args.Length!=2 || (args[0]!="login" && args[0]!="disconnect")) return 2;

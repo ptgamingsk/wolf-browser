@@ -1,5 +1,7 @@
 #define AppName "WOLF Browser"
-#define AppVersion "0.3.0"
+#ifndef AppVersion
+  #define AppVersion "0.3.0"
+#endif
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +26,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.3.0.0
+VersionInfoVersion={#AppVersion}.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -44,6 +46,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "C:\wolf-gecko\obj-wolf\dist\firefox\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 Source: "..\branding\wolf.ico"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef IncludeUpdateController
+Source: "C:\wolf-controller\*"; DestDir: "{localappdata}\PTGamingSK\WOLF Reborn Lab\UpdateController"; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
 
 [InstallDelete]
 Type: files; Name: "{autoprograms}\WOLF Reborn Lab.lnk"
@@ -81,6 +86,8 @@ var
   FindRec: TFindRec;
 begin
   if CurStep <> ssPostInstall then Exit;
+  if not SaveStringToFile(ExpandConstant('{app}\wolf-update-version.txt'), '{#AppVersion}', False) then
+    RaiseException('Could not write WOLF installation version');
   Root := ExpandConstant('{localappdata}\PTGamingSK\WOLF Reborn Lab\');
   { Store the first installer choice separately from individual Gecko profile prefs.
     Updates retain it and never edit prefs.js or user.js. }

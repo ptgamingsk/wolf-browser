@@ -1,0 +1,82 @@
+name: WOLF Update - Windows installer integration lab
+on:
+  push:
+    branches: [wolf-update-lab]
+    paths: ['tools/google-helper/**', 'tools/update-controller/**', 'update-lab/sign-native.mjs', 'update-lab/sign-candidate.ps1', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', 'update-lab/controller-ci.ps1', 'update-lab/sign-controller-fixture.mjs', '.github/workflows/update-windows-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download previously tested Gecko build
+        uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Gecko-Windows-experimental
+          run-id: 47852286966
+          github-token: ${{ github.token }}
+          path: C:\wolf-gecko\obj-wolf\dist\firefox
+      - name: Download original Setup 0.3.0
+        uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Setup-x64-experimental
+          run-id: 47852286966
+          github-token: ${{ github.token }}
+          path: baseline-setup
+      - name: Native helper, signed staging and real installation test
+        shell: pwsh
+        run: ./update-lab/test-windows.ps1
+
+      - name: Standalone controller validation (no installation)
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          dotnet publish tools/update-controller/WolfUpdateController.csproj -c Release -r win-x64 --self-contained true -o "$env:RUNNER_TEMP\wolf-controller"
+          if ($LASTEXITCODE) { throw 'Controller build failed' }
+          $p = Start-Process "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" -ArgumentList '--self-test' -PassThru -NoNewWindow
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Controller test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Controller plan validation failed' }
+          foreach ($command in @('--apply','--recover')) {
+            & "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" $command
+            if ($LASTEXITCODE -ne 0) { throw "Disabled controller rejected gate check: $command" }
+          }
+      - name: Native controller real upgrade and rollback (CI only)
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $packages = Join-Path $env:RUNNER_TEMP 'wolf-controller-packages'
+          New-Item -ItemType Directory -Force $packages | Out-Null
+          Copy-Item installer-output/WOLF-Browser-Setup-x64.exe (Join-Path $packages '0.3.1.exe')
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          & $iscc '/DAppVersion=0.3.2' 'installer\WolfReborn.iss'
+          if ($LASTEXITCODE) { throw 'Fixture 0.3.2 build failed' }
+          Copy-Item installer-output/WOLF-Browser-Setup-x64.exe (Join-Path $packages '0.3.2.exe')
+          Copy-Item (Join-Path $packages '0.3.1.exe') installer-output/WOLF-Browser-Setup-x64.exe -Force
+          & "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" --ci-apply-test
+          if ($LASTEXITCODE) { throw "Native transaction test failed: $LASTEXITCODE" }
+      - name: Prepare offline signing candidate
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force candidate | Out-Null
+          Copy-Item installer-output/WOLF-Browser-Setup-x64.exe candidate/
+          Copy-Item update-lab/sign-native.mjs,update-lab/sign-candidate.ps1 candidate/
+          (Get-FileHash candidate/WOLF-Browser-Setup-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content candidate/sha256.txt -Encoding ascii -NoNewline
+          "Test-only candidate 0.3.1. Activation disabled. Commit $env:GITHUB_SHA. Not a public release." | Set-Content candidate/README.txt -Encoding utf8
+      - name: Upload tested unsigned candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-Update-0.3.1-offline-signing-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7

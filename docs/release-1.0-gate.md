@@ -1,6 +1,6 @@
 # WOLF Browser 1.0.0 — release gate (Windows only)
 
-This lab starts from the tested Gecko 0.3.0 source. It does not merge or activate the separate Update or Sync labs. No production release is created.
+The unified integration lab assembles the three tested source branches into an experimental 0.4.0 candidate. No production release is created. Update remains hard-disabled and Sync remains a disconnected preview.
 
 | Workstream | Required evidence before 1.0 |
 |---|---|
