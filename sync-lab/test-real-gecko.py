@@ -25,6 +25,19 @@ const done = arguments[arguments.length - 1];
 (async () => {
   const {PlacesUtils} = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   const b = PlacesUtils.bookmarks;
+  // A fresh profile can import default bookmarks with replace:true AFTER
+  // Marionette starts. Wait for the browser's own Places startup completion.
+  const {PlacesBrowserStartup} = ChromeUtils.importESModule(
+    "moz-src:///browser/components/places/PlacesBrowserStartup.sys.mjs");
+  const topic = "places-browser-init-complete";
+  await new Promise(resolve => {
+    const observer = () => {
+      Services.obs.removeObserver(observer, topic);
+      resolve();
+    };
+    Services.obs.addObserver(observer, topic);
+    PlacesBrowserStartup.notifyIfInitializationComplete();
+  });
   const guid = "wolfSyncLab_";
   let folder = await b.fetch(guid);
   if (!folder) {
@@ -107,7 +120,7 @@ def cycle(exe, profile, directory, device, seed, port):
             break
         if sock is None or stream is None:
             raise RuntimeError(f"No test Marionette connection on {port}")
-        sock.settimeout(45)
+        sock.settimeout(100)
         with stream:
             ident = 0
             def call(name,args):
@@ -120,6 +133,7 @@ def cycle(exe, profile, directory, device, seed, port):
                     raise RuntimeError(f"{name}: {reply}")
                 return reply[3]
             call("WebDriver:NewSession",{})
+            call("WebDriver:SetTimeouts",{"script":90000})
             call("Marionette:SetContext",{"value":"chrome"})
             def places(entries):
                 raw_value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[json.dumps(seed),json.dumps(entries)],
