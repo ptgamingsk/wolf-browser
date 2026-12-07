@@ -1,4 +1,4 @@
-name: WOLF Browser - unified integration 0.4.0
+name: WOLF Browser - unified integration 0.4.1
 on:
   push:
     branches: [wolf-integration-lab]
@@ -306,7 +306,7 @@ jobs:
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.0-integrated-experimental
+          name: WOLF-Browser-0.4.1-integrated-experimental
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
@@ -320,7 +320,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
-          & $iscc '/DAppVersion=0.4.0' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
+          & $iscc '/DAppVersion=0.4.1' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           if (!(Test-Path 'installer-output\WOLF-Browser-Setup-x64.exe')) { throw 'Setup missing' }
       - name: Test Slovak and Czech installer and installed executable
@@ -385,7 +385,7 @@ jobs:
           } finally { Remove-Item $marker -Force }
           foreach ($language in @('slovak','czech')) {
             $marker = Join-Path $env:RUNNER_TEMP "wolf-installed-$language\wolf-update-version.txt"
-            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.0') { throw 'Wrong integrated setup version' }
+            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.1') { throw 'Wrong integrated setup version' }
           }
           # Verify both profile directories and exercise Gecko independently.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
@@ -418,7 +418,7 @@ jobs:
       - name: Upload Setup only after installation tests
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.0-integrated-Setup-x64-experimental
+          name: WOLF-Browser-0.4.1-integrated-Setup-x64-experimental
           path: installer-output/
           if-no-files-found: error
           retention-days: 7

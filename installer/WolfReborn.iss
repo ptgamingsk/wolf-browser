@@ -12,6 +12,7 @@ AppSupportURL=https://github.com/ptgamingsk/wolf-browser/issues
 DefaultDirName={localappdata}\Programs\PTGamingSK\WOLF Reborn Lab
 DefaultGroupName=WOLF Browser
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -71,11 +72,10 @@ Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\wolf-google\wolf-google.exe
 Filename: "{app}\wolf-google\wolf-google.exe"; Parameters: "launch"; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
-function InitializeSetup(): Boolean;
+procedure InitializeWizard();
 begin
-  Result := True;
-  if not WizardSilent then
-    Result := MsgBox(CustomMessage('TestWarning'), mbConfirmation, MB_OKCANCEL) = IDOK;
+  { Keep the experimental notice visible in the ordinary wizard, not in a separate dialog. }
+  WizardForm.WelcomeLabel2.Caption := WizardForm.WelcomeLabel2.Caption + #13#10 + #13#10 + CustomMessage('TestWarning');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
