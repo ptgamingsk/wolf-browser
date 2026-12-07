@@ -127,6 +127,26 @@ jobs:
         with:
           path: C:\wolf-gecko\.git
           key: gecko-git-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }
+      - name: Fetch pinned Slovak and Czech translations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $l10n = 'C:\wolf-l10n'
+          $revision = '4ff524a4482d9459369ca69e5ee39ed1ce0e3a08'
+          git init $l10n
+          if ($LASTEXITCODE) { throw 'Locale init failed' }
+          git -C $l10n remote add origin https://github.com/mozilla-l10n/firefox-l10n.git
+          if ($LASTEXITCODE) { throw 'Locale remote failed' }
+          git -C $l10n sparse-checkout init --cone
+          if ($LASTEXITCODE) { throw 'Locale sparse checkout init failed' }
+          git -C $l10n sparse-checkout set sk cs
+          if ($LASTEXITCODE) { throw 'Locale sparse checkout failed' }
+          git -C $l10n fetch --depth=1 --filter=blob:none origin $revision
+          if ($LASTEXITCODE) { throw 'Locale fetch failed' }
+          git -C $l10n checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (git -C $l10n rev-parse HEAD) -ne $revision) { throw 'Locale revision mismatch' }
+          python tools/apply_languages.py C:\wolf-gecko $l10n
+          if ($LASTEXITCODE) { throw 'Locale branding failed' }
       - name: Restore Mozilla download caches
         id: moz-cache
         uses: actions/cache/restore@v4
@@ -184,8 +204,12 @@ jobs:
           try {
             python mach --no-interactive build
             if ($LASTEXITCODE) { throw 'Gecko artifact build failed' }
-            python mach --no-interactive package
-            if ($LASTEXITCODE) { throw 'Gecko packaging failed' }
+            # Keep the translations pinned: automation never pulls newer l10n.
+            $env:MOZ_AUTOMATION = '1'
+            try {
+              python mach --no-interactive package-multi-locale --locales en-US sk cs
+              if ($LASTEXITCODE) { throw 'Multilingual Gecko packaging failed' }
+            } finally { Remove-Item Env:\MOZ_AUTOMATION -ErrorAction SilentlyContinue }
           } finally { Pop-Location }
       - name: Save Mozilla download caches after build
         if: steps.gecko-build.outcome == 'success' && steps.moz-cache.outputs.cache-hit != 'true'
@@ -246,8 +270,10 @@ jobs:
       - name: Verify actual WOLF start-page content in packaged browser
         shell: pwsh
         run: |
-          python tools/verify_ui.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe "$env:RUNNER_TEMP\wolf-ui-test"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($locale in @('en-US','sk','cs')) {
+            python tools/verify_ui.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe "$env:RUNNER_TEMP\wolf-ui-$locale" --locale $locale --expected-locale $locale
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
@@ -286,6 +312,10 @@ jobs:
             $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/LANG=$language"),('/DIR="' + $dest + '"'),'/TASKS=""') -PassThru
             if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Setup test timed out' }
             if ($p.ExitCode -ne 0) { throw "Setup failed: $language $($p.ExitCode)" }
+            # The first Slovak install must set Slovak; Czech upgrade must not
+            # reset the persisted original choice.
+            $languageMarker = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab\wolf-install-language.txt'
+            if (!(Test-Path $languageMarker) -or (Get-Content $languageMarker -Raw).Trim() -ne 'sk') { throw 'Installation language was not preserved' }
             $exe = Join-Path $dest 'firefox.exe'
             if (!(Test-Path $exe)) { throw 'Installed executable missing' }
             if ((Get-Item $exe).VersionInfo.FileDescription -ne 'WOLF Browser' -or (Get-Item $exe).VersionInfo.ProductName -ne 'WOLF Browser') { throw 'Installed executable identity incorrect' }
@@ -320,9 +350,9 @@ jobs:
             if (!(Test-Path (Join-Path $profile 'prefs.js'))) { throw "Profile preferences not created: $name" }
           }
           # Validate real chrome controls in both installed WOLF profiles.
-          python tools/verify_ui.py $exe (Join-Path $root 'Profile') --expected-profile default
+          python tools/verify_ui.py $exe (Join-Path $root 'Profile') --expected-profile default --expected-locale sk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/verify_ui.py $exe (Join-Path $root 'Profile-PTGamingSK') --expected-profile creator
+          python tools/verify_ui.py $exe (Join-Path $root 'Profile-PTGamingSK') --expected-profile creator --expected-locale sk
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Verify the installed launcher resolves a remembered profile and safe fallback.
           $launcher = Join-Path (Split-Path $exe) 'wolf-google\wolf-google.exe'

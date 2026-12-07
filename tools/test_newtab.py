@@ -18,7 +18,7 @@ class NewTabTest(unittest.TestCase):
             apply(root, assets / "homepage", assets / "branding/wolf.ico")
             apply(root, assets / "homepage", assets / "branding/wolf.ico")
             self.assertEqual(redir.read_text().count(MARK), 1)
-            for loc in ("sk", "cs"):
+            for loc in ("sk", "cs", "en"):
                 name = f"wolf-newtab-{loc}.html"
                 page = (content / name).read_text(encoding="utf-8")
                 self.assertIn('id="wolf-start-page"', page)

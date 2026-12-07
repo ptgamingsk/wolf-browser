@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "0.2.8"
+#define AppVersion "0.3.0"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.2.8.0
+VersionInfoVersion=0.3.0.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -33,9 +33,9 @@ Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-slovak.TestWarning=Vývojová testovacia verzia. Nepoužívajte skutočné heslá ani citlivé účty. Jazyk prehliadača zatiaľ nie je zaručený.
-czech.TestWarning=Vývojová testovací verze. Nepoužívejte skutečná hesla ani citlivé účty. Jazyk prohlížeče zatím není zaručen.
-english.TestWarning=Experimental development build. Do not use real passwords or sensitive accounts. Browser language is not yet guaranteed.
+slovak.TestWarning=Vývojová testovacia verzia. Nepoužívajte skutočné heslá ani citlivé účty.
+czech.TestWarning=Vývojová testovací verze. Nepoužívejte skutečná hesla ani citlivé účty.
+english.TestWarning=Experimental development build. Do not use real passwords or sensitive accounts.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -75,12 +75,33 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Root, Ini: String;
+  Root, Ini, Lang, Marker, PrefDir: String;
+  Stored: AnsiString;
   I: Integer;
   FindRec: TFindRec;
 begin
   if CurStep <> ssPostInstall then Exit;
   Root := ExpandConstant('{localappdata}\PTGamingSK\WOLF Reborn Lab\');
+  { Store the first installer choice separately from individual Gecko profile prefs.
+    Updates retain it and never edit prefs.js or user.js. }
+  Marker := Root + 'wolf-install-language.txt';
+  Lang := '';
+  if LoadStringFromFile(Marker, Stored) then begin
+    if (Stored = 'sk') or (Stored = 'cs') or (Stored = 'en-US') then Lang := Stored;
+  end;
+  if Lang = '' then begin
+    if ActiveLanguage = 'slovak' then Lang := 'sk'
+    else if ActiveLanguage = 'czech' then Lang := 'cs'
+    else Lang := 'en-US';
+    if not SaveStringToFile(Marker, Lang, False) then
+      RaiseException('Could not save WOLF installation language');
+  end;
+  PrefDir := ExpandConstant('{app}\defaults\pref');
+  if not ForceDirectories(PrefDir) then
+    RaiseException('Could not create language preferences directory');
+  if not SaveStringToFile(PrefDir + '\zzz-wolf-language.js',
+    'pref("intl.locale.requested", "' + Lang + '");' + #13#10, False) then
+    RaiseException('Could not set WOLF default language');
   for I := 0 to 1 do begin
     if I = 0 then Ini := Root + 'Profile\compatibility.ini'
     else Ini := Root + 'Profile-PTGamingSK\compatibility.ini';

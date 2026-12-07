@@ -151,7 +151,14 @@ internal static partial class Program
     }
     static Form BuildPicker(string root,Action<string> select)
     {
-        var form=new Form{Text="WOLF Browser – Profily",StartPosition=FormStartPosition.CenterScreen,
+        string locale="sk";
+        try {
+            var marker=Path.Combine(root,"wolf-install-language.txt");
+            if(File.Exists(marker) && new FileInfo(marker).Length<=16 && (File.GetAttributes(marker)&FileAttributes.ReparsePoint)==0)
+                locale=File.ReadAllText(marker).Trim();
+        } catch {}
+        string Tr(string sk,string cs,string en)=>locale=="cs"?cs:locale=="en-US"?en:sk;
+        var form=new Form{Text=Tr("WOLF Browser – Profily","WOLF Browser – Profily","WOLF Browser – Profiles"),StartPosition=FormStartPosition.CenterScreen,
             ClientSize=new Size(880,560),MinimumSize=new Size(560,440),BackColor=Bg,ForeColor=White,
             Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi,MaximizeBox=false,WindowState=FormWindowState.Normal};
         form.HandleCreated+=(_,_)=>DarkTitleBar(form);
@@ -165,8 +172,8 @@ internal static partial class Program
         var logo=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=BrandImage(),Margin=new Padding(0,5,0,5)};
         logo.Disposed+=(_,_)=>logo.Image?.Dispose();
         layout.Controls.Add(logo,0,0);
-        layout.Controls.Add(Caption("Kto používa WOLF Browser?",23,Green,FontStyle.Bold),0,1);
-        layout.Controls.Add(Caption("Vyber profil alebo potiahni kartu myšou a zmeň poradie.",11,Muted),0,2);
+        layout.Controls.Add(Caption(Tr("Kto používa WOLF Browser?","Kdo používá WOLF Browser?","Who's using WOLF Browser?"),23,Green,FontStyle.Bold),0,1);
+        layout.Controls.Add(Caption(Tr("Vyber profil alebo potiahni kartu myšou a zmeň poradie.","Vyber profil nebo přetáhni kartu myší a změň pořadí.","Choose a profile or drag a card to reorder."),11,Muted),0,2);
         // A centered, wrapping grid. Explicit rows center even when a window is resized.
         var cards=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Bg};
         cards.Name="wolf-profile-cards";
@@ -212,7 +219,7 @@ internal static partial class Program
                 }
                 ArrangeCards();
             } catch {
-                MessageBox.Show(form,"Poradie profilov sa nepodarilo uložiť.","WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                MessageBox.Show(form,Tr("Poradie profilov sa nepodarilo uložiť.","Pořadí profilů se nepodařilo uložit.","Could not save profile order."),"WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
         }
         void EnableDrop(Control surface,Control target)
@@ -240,7 +247,7 @@ internal static partial class Program
                 AtomicText(Path.Combine(root,"wolf-last-profile.txt"),leaf);
                 select(leaf);
                 form.Close();
-            } catch { chosen=false; MessageBox.Show(form,"Profil sa nepodarilo otvoriť.","WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+            } catch { chosen=false; MessageBox.Show(form,Tr("Profil sa nepodarilo otvoriť.","Profil se nepodařilo otevřít.","Could not open profile."),"WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
         void AddCard(string title,string subtitle,Bitmap? image,Action click,string accessible,string? leaf=null)
         {
@@ -282,7 +289,7 @@ internal static partial class Program
             {
                 if(leaf==null){c.Click+=(_,_)=>click();continue;}
                 Point? down=null;
-                tooltips.SetToolTip(c,"Potiahni kartu myšou a zmeň poradie.");
+                tooltips.SetToolTip(c,Tr("Potiahni kartu myšou a zmeň poradie.","Přetáhni kartu myší a změň pořadí.","Drag this card to reorder."));
                 c.MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left)down=e.Location;};
                 c.MouseMove+=(_,e)=>{
                     if(down is not Point origin || e.Button!=MouseButtons.Left)return;
@@ -314,29 +321,29 @@ internal static partial class Program
         foreach(var profile in GetPickerProfiles(root))
         {
             var leaf=profile.Leaf;
-            AddCard(profile.Name,string.IsNullOrWhiteSpace(profile.GoogleName)?"Otvoriť profil":profile.GoogleName,
-                ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),"Otvoriť profil "+profile.Name,leaf);
+            AddCard(profile.Name,string.IsNullOrWhiteSpace(profile.GoogleName)?Tr("Otvoriť profil","Otevřít profil","Open profile"):profile.GoogleName,
+                ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),Tr("Otvoriť profil ","Otevřít profil ","Open profile ")+profile.Name,leaf);
         }
-        AddCard("Pridať profil","+ Pridať",PlusImage(),()=>{
-            using var dialog=new Form{Text="Nový WOLF profil",StartPosition=FormStartPosition.CenterParent,
+        AddCard(Tr("Pridať profil","Přidat profil","Add profile"),Tr("+ Pridať","+ Přidat","+ Add"),PlusImage(),()=>{
+            using var dialog=new Form{Text=Tr("Nový WOLF profil","Nový WOLF profil","New WOLF profile"),StartPosition=FormStartPosition.CenterParent,
                 FormBorderStyle=FormBorderStyle.FixedDialog,ClientSize=new Size(350,150),MaximizeBox=false,MinimizeBox=false,BackColor=Bg,ForeColor=White};
-            var label=new Label{Text="Názov profilu",Left=16,Top=15,Width=310,ForeColor=White};
+            var label=new Label{Text=Tr("Názov profilu","Název profilu","Profile name"),Left=16,Top=15,Width=310,ForeColor=White};
             var input=new TextBox{Left=16,Top=43,Width=316,MaxLength=40};
-            var ok=ActionButton("Vytvoriť");ok.SetBounds(210,94,122,36);ok.DialogResult=DialogResult.OK;
+            var ok=ActionButton(Tr("Vytvoriť","Vytvořit","Create"));ok.SetBounds(210,94,122,36);ok.DialogResult=DialogResult.OK;
             dialog.Controls.AddRange(new Control[]{label,input,ok});dialog.AcceptButton=ok;
             if(dialog.ShowDialog(form)!=DialogResult.OK)return;
             var leaf="Profile-WOLF-"+input.Text.Trim();
             if(!ValidLeaf(leaf)||Directory.Exists(Path.Combine(root,leaf))||File.Exists(Path.Combine(root,leaf)))
-            {MessageBox.Show(form,"Neplatný názov alebo profil už existuje.","WOLF Browser");return;}
+            {MessageBox.Show(form,Tr("Neplatný názov alebo profil už existuje.","Neplatný název nebo profil již existuje.","Invalid name or profile already exists."),"WOLF Browser");return;}
             try {Directory.CreateDirectory(Path.Combine(root,leaf));Choose(leaf);}
-            catch {MessageBox.Show(form,"Profil sa nepodarilo vytvoriť.","WOLF Browser");}
-        },"Pridať nový profil");
+            catch {MessageBox.Show(form,Tr("Profil sa nepodarilo vytvoriť.","Profil se nepodařilo vytvořit.","Could not create profile."),"WOLF Browser");}
+        },Tr("Pridať nový profil","Přidat nový profil","Add new profile"));
         layout.Controls.Add(cards,0,3);
         var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(8,12,8,0)};
-        var check=new CheckBox{Text="Zobraziť pri spustení",AutoSize=true,Checked=ShowPickerAtStartup(root),ForeColor=White,Name="wolf-picker-startup",Padding=new Padding(5)};
+        var check=new CheckBox{Text=Tr("Zobraziť pri spustení","Zobrazit při spuštění","Show at startup"),AutoSize=true,Checked=ShowPickerAtStartup(root),ForeColor=White,Name="wolf-picker-startup",Padding=new Padding(5)};
         check.CheckedChanged+=(_,_)=>{
             try {AtomicText(PickerSetting(root),check.Checked?"1":"0");}
-            catch {MessageBox.Show(form,"Nastavenie sa nepodarilo uložiť.","WOLF Browser");}
+            catch {MessageBox.Show(form,Tr("Nastavenie sa nepodarilo uložiť.","Nastavení se nepodařilo uložit.","Could not save setting."),"WOLF Browser");}
         };
         footer.Controls.Add(check);
         layout.Controls.Add(footer,0,4);form.Controls.Add(layout);

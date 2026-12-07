@@ -22,14 +22,15 @@ def read_packet(stream):
         raise RuntimeError("Truncated Marionette packet")
     return json.loads(data)
 
-def check(exe, profile, expected_profile=None):
+def check(exe, profile, expected_profile=None, locale=None, expected_locale=None):
     profile.mkdir(parents=True, exist_ok=True)
     # This isolated CI profile is never packaged or distributed.
     (profile / "user.js").write_text(
         'user_pref("marionette.port", 2828);\n'
         'user_pref("browser.shell.checkDefaultBrowser", false);\n'
         'user_pref("browser.aboutwelcome.enabled", false);\n'
-        'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");\n'
+        + (f'user_pref("intl.locale.requested", "{locale}");\n' if locale else ""),
         encoding="utf-8")
     # The pinned Gecko revision permits privileged about-page automation only
     # with this explicit environment flag. Scope it to the disposable test
@@ -125,6 +126,16 @@ def check(exe, profile, expected_profile=None):
                 background:style?.backgroundColor,
                 forced:matchMedia('(forced-colors: active)').matches,
                 contrast:matchMedia('(prefers-contrast: no-preference)').matches};""")
+        if expected_locale:
+            info = execute("""return {locale:Services.locale.appLocaleAsBCP47, available:Array.from(Services.locale.availableLocales)};""")
+            print("WOLF languages:", info, flush=True)
+            if info.get("locale") != expected_locale or not {"sk", "cs", "en-US"}.issubset(info.get("available", [])):
+                raise RuntimeError(f"Incorrect multilingual build or selected locale: {info}")
+            call("Marionette:SetContext", {"value": "content"})
+            page_locale = execute("return document.documentElement.lang;")
+            if page_locale != expected_locale.split("-")[0]:
+                raise RuntimeError(f"WOLF homepage language mismatch: {page_locale}")
+            call("Marionette:SetContext", {"value": "chrome"})
         print("WOLF tab style:", tab_style, flush=True)
         if not tab_style.get("selected"):
             raise RuntimeError("Selected browser tab missing")
@@ -140,7 +151,7 @@ def check(exe, profile, expected_profile=None):
                     const c=document.getElementById('wolf-profile-creator');
                     return {visible:!!b && !b.hidden && b.getBoundingClientRect().width>0 &&
                        b.getBoundingClientRect().height>0, label:b?.getAttribute('label'),
-                       selected: c?.getAttribute('checked')==='true' ? 'creator' : (!d && b?.getAttribute('label')==='Default profile' ? 'default' : ''),
+                       selected: c?.getAttribute('checked')==='true' ? 'creator' : (!d && ['Default profile','Predvolený profil','Výchozí profil'].includes(b?.getAttribute('label')) ? 'default' : ''),
                        choices:!d && !!c && !!document.getElementById('wolf-profile-add'),
                        anchored:b?.parentElement?.id==='PanelUI-button',
                        googleControls:!!document.getElementById('wolf-google-login') && !!document.getElementById('wolf-google-disconnect'),
@@ -173,5 +184,7 @@ if __name__ == "__main__":
     parser.add_argument("exe", type=Path)
     parser.add_argument("profile", type=Path)
     parser.add_argument("--expected-profile", choices=("default", "creator"))
+    parser.add_argument("--locale", choices=("sk", "cs", "en-US"))
+    parser.add_argument("--expected-locale", choices=("sk", "cs", "en-US"))
     a = parser.parse_args()
-    check(a.exe, a.profile, a.expected_profile)
+    check(a.exe, a.profile, a.expected_profile, a.locale, a.expected_locale)

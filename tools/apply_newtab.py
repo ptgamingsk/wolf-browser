@@ -17,11 +17,18 @@ LOCALES = {
            "Lokálna domovská stránka": "Místní domovská stránka", "Vývojová verzia": "Vývojová verze",
            "Prispôsobiť": "Přizpůsobit", "Prispôsobenie stránky": "Přizpůsobení stránky",
            "Pozadie": "Pozadí", "Názov odkazu": "Název odkazu", "Pridať odkaz": "Přidat odkaz",
-           "Obnoviť predvolené": "Obnovit výchozí"},
+           "Obnoviť predvolené": "Obnovit výchozí", "Adresa HTTPS alebo HTTP": "Adresa HTTPS nebo HTTP"},
+    "en": {"lang=\"sk\"": "lang=\"en\"", "Vyhľadávanie Google": "Google search",
+           "Čo hľadáš?": "What are you looking for?", "Hľadať": "Search", "Rýchle odkazy": "Quick links",
+           "Lokálna domovská stránka": "Local start page", "Vývojová verzia": "Development version",
+           "Prispôsobiť": "Customize", "Prispôsobenie stránky": "Customize page", "Pozadie": "Background",
+           "Názov odkazu": "Link name", "Adresa HTTPS alebo HTTP": "HTTPS or HTTP address",
+           "Pridať odkaz": "Add link", "Obnoviť predvolené": "Restore defaults", "Hotovo": "Done"},
 }
 GETTER = """    // WOLF static new tab
     if (Services.prefs.getBoolPref("wolf.newtab.enabled", true)) {
-      const language = Services.locale.appLocaleAsBCP47.startsWith("cs") ? "cs" : "sk";
+      const code = Services.locale.appLocaleAsBCP47.split("-")[0];
+      const language = code === "sk" || code === "cs" ? code : "en";
       return "chrome://browser/content/wolf-newtab-" + language + ".html";
     }
 """

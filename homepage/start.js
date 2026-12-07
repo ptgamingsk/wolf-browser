@@ -4,8 +4,8 @@
   const $ = id => document.getElementById(id);
   const links = $("wolf-links");
   const opts = $("wolf-options");
-  const sk = document.documentElement.lang !== "cs";
-  const text = (a,b) => sk ? a : b;
+  const language = document.documentElement.lang;
+  const text = (a,b,c) => language === "cs" ? b : language === "en" ? c : a;
   const KEY = "wolf.start.v1";
   const THEMES = ["wolf", "dark", "ice"];
   const defaults = Array.from(links.querySelectorAll("a"), a => ({
@@ -45,7 +45,7 @@
     const revision = ++saveRevision;
     const snapshot = JSON.stringify(state);
     status.dataset.saved = "pending";
-    status.textContent = text("Ukladám…","Ukládám…");
+    status.textContent = text("Ukladám…","Ukládám…","Saving…");
     pending = pending.then(async () => {
       try {
         if (internal) {
@@ -57,11 +57,11 @@
         }
         if (revision !== saveRevision) return;
         status.dataset.saved = "true";
-        status.textContent = text("Uložené v tomto profile.","Uloženo v tomto profilu.");
+        status.textContent = text("Uložené v tomto profile.","Uloženo v tomto profilu.","Saved in this profile.");
       } catch {
         if (revision !== saveRevision) return;
         status.dataset.saved = "false";
-        status.textContent = text("Úložisko nie je dostupné. Zmena platí iba do zatvorenia stránky.","Úložiště není dostupné. Změna platí pouze do zavření stránky.");
+        status.textContent = text("Úložisko nie je dostupné. Zmena platí iba do zatvorenia stránky.","Úložiště není dostupné. Změna platí pouze do zavření stránky.","Storage is unavailable. Changes last only until the page closes.");
       }
     });
   }
@@ -120,7 +120,7 @@
       const remove=document.createElement("button");
       remove.type="button";
       remove.className="quiet";
-      remove.textContent=text("Odstrániť","Odstranit");
+      remove.textContent=text("Odstrániť","Odstranit","Remove");
       remove.setAttribute("aria-label",remove.textContent+" "+item.name);
       remove.addEventListener("click",()=>{state.links.splice(index,1);save();draw();});
       li.append(label,remove);
@@ -130,7 +130,7 @@
   function tick() {
     const now=new Date();
     $("wolf-clock").dateTime=now.toISOString();
-    $("wolf-clock").textContent=new Intl.DateTimeFormat(sk?"sk-SK":"cs-CZ",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}).format(now);
+    $("wolf-clock").textContent=new Intl.DateTimeFormat(language==="cs"?"cs-CZ":language==="en"?"en-US":"sk-SK",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}).format(now);
   }
   $("wolf-settings").addEventListener("click",()=>{opts.showModal();opts.scrollTop=0;});
   $("wolf-close").addEventListener("click",()=>opts.close());
@@ -140,7 +140,7 @@
     event.preventDefault();
     const item=safeLink({name:$("wolf-name").value,url:$("wolf-url").value});
     if(!item||state.links.length>=16){
-      $("wolf-status").textContent=text("Použi platnú HTTP(S) adresu. Maximum je 16 odkazov.","Použij platnou HTTP(S) adresu. Maximum je 16 odkazů.");
+      $("wolf-status").textContent=text("Použi platnú HTTP(S) adresu. Maximum je 16 odkazov.","Použij platnou HTTP(S) adresu. Maximum je 16 odkazů.","Use a valid HTTP(S) address. Maximum 16 links.");
       return;
     }
     state.links.push(item);
