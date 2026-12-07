@@ -25,7 +25,10 @@ class NewTabTest(unittest.TestCase):
                 self.assertIn('data:image/x-icon;base64,', page)
                 self.assertIn('lang="' + loc + '"', page)
                 self.assertIn("default-src 'none'", page)
-                self.assertNotIn("<script", page.lower())
+                self.assertIn("data:image/png;base64,", page)
+                self.assertEqual(page.lower().count("<script"), 1)
+                self.assertIn('src="chrome://browser/content/wolf-start.js"', page)
+                self.assertIn("script-src chrome://browser/content/wolf-start.js", page)
                 self.assertEqual(jar.read_text().count("content/browser/" + name), 1)
     def test_no_privilege_change(self):
         script = Path(__file__).with_name("apply_newtab.py").read_text()

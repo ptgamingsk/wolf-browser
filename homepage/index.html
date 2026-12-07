@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; form-action https://www.google.com; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; form-action https://www.google.com; base-uri 'none'; object-src 'none'">
 <title>WOLF Browser</title>
-<link rel="icon" href="wolf.ico">
+<link rel="icon" href="wolf-mark.png">
 <link rel="stylesheet" href="style.css">
+<script src="start.js" defer></script>
 </head>
 <body>
+<div class="topbar"><time id="wolf-clock"></time><button id="wolf-settings" type="button" class="quiet" hidden>⚙ Prispôsobiť</button></div>
 <main>
 <header>
-<img class="logo" src="wolf.ico" alt="WOLF" width="104" height="104">
+<img class="logo" src="wolf-mark.png" alt="WOLF" width="112" height="112">
 <h1>WOLF <span>BROWSER</span></h1>
 <p class="edition">PTGAMINGSK · WOLF EDITION</p>
 </header>
@@ -21,13 +23,32 @@
 <label for="q">Vyhľadávanie Google</label>
 <div class="search"><input id="q" name="q" type="search" placeholder="Čo hľadáš?" required autocomplete="off"><button type="submit">Hľadať</button></div>
 </form>
-<nav aria-label="Rýchle odkazy">
+<nav id="wolf-links" aria-label="Rýchle odkazy">
 <a href="https://www.google.com/"><b>G</b>Google</a>
 <a href="https://www.youtube.com/"><b>▶</b>YouTube</a>
 <a href="https://kick.com/"><b>K</b>Kick</a>
 <a href="https://ptgamingsk.github.io/"><b><img src="wolf.ico" alt="" width="24" height="24"></b>PTGamingSK</a>
+<a href="https://discord.com/"><b>D</b>Discord</a>
+<a href="https://www.facebook.com/"><b>f</b>Facebook</a>
+<a href="https://mail.google.com/"><b>M</b>Gmail</a>
 </nav>
+<dialog id="wolf-options" aria-labelledby="wolf-options-title">
+<h2 id="wolf-options-title">Prispôsobenie stránky</h2>
+<label for="wolf-theme">Pozadie</label>
+<select id="wolf-theme"><option value="wolf">WOLF Green</option><option value="dark">Graphite</option><option value="ice">Ice Blue</option></select>
+<h3>Rýchle odkazy</h3>
+<ul id="wolf-edit-links"></ul>
+<form id="wolf-add" autocomplete="off">
+<label for="wolf-name">Názov odkazu</label>
+<input id="wolf-name" maxlength="40" required>
+<label for="wolf-url">Adresa HTTPS alebo HTTP</label>
+<input id="wolf-url" type="url" maxlength="2048" placeholder="https://example.com/" required>
+<button type="submit">Pridať odkaz</button>
+</form>
+<p id="wolf-status" role="status"></p>
+<div class="actions"><button id="wolf-reset" class="quiet" type="button">Obnoviť predvolené</button><button id="wolf-close" type="button">Hotovo</button></div>
+</dialog>
 </main>
-<footer>WOLF Browser · Lokálna domovská stránka · Vývojová verzia</footer>
+<footer>WOLF Browser · Lokálna domovská stránka · Vývojová verzia 0.2.0</footer>
 </body>
 </html>

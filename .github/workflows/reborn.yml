@@ -27,6 +27,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check tools/wolf-home.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check homepage/start.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Restore pinned Gecko Git objects
         id: gecko-cache
         uses: actions/cache/restore@v4
@@ -222,7 +224,7 @@ jobs:
             if ($link.TargetPath -ne $exe) { throw 'Incorrect main shortcut target' }
             if (Test-Path $oldLink) { throw 'Legacy PTGamingSK shortcut was not removed' }
             if (!(Test-Path (Join-Path $dest 'wolf.ico'))) { throw 'WOLF icon missing' }
-            foreach ($asset in @('index.html','style.css','wolf.ico')) {
+            foreach ($asset in @('index.html','style.css','wolf.ico','wolf-mark.png','start.js')) {
               if (!(Test-Path (Join-Path $dest "wolf-home\$asset"))) { throw "Homepage asset missing: $asset" }
             }
             $profile = Join-Path $env:RUNNER_TEMP "wolf-profile-$language"

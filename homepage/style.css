@@ -20,3 +20,31 @@ a:hover {border-color:#53fc18; background:#283b2a}
 a:focus-visible,button:focus-visible,input:focus-visible {outline:2px solid #53fc18; outline-offset:3px}
 footer {padding:20px; text-align:center; color:#a0ada2; font-size:12px}
 @media(max-width:440px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:24px 0}h1 span{display:block}.edition{margin-bottom:20px}button{padding-inline:13px}}
+
+body {grid-template-rows:auto 1fr auto; --accent:#53fc18}
+body[data-theme="dark"] {background:radial-gradient(ellipse at 50% 30%,#33373b,#181a1d 45%,#0b0d0f 85%);--accent:#c5d0ca}
+body[data-theme="ice"] {background:radial-gradient(ellipse at 50% 30%,#19384c,#111e29 45%,#0a1119 85%);--accent:#80d9ff}
+.topbar {display:flex;justify-content:space-between;align-items:center;padding:20px 28px;color:#c4cfc8;font-size:14px;min-height:64px;gap:12px}
+.logo {border-radius:24px;width:112px;height:112px;filter:drop-shadow(0 0 22px #53fc183b)}
+h1,nav a b {color:var(--accent)}
+main {width:min(820px,94vw);padding:22px 0 36px}
+nav {max-width:680px;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}
+nav a {transition:background .16s,border-color .16s,transform .16s;overflow-wrap:anywhere;min-width:0}
+nav a:hover {border-color:var(--accent);transform:translateY(-2px)}
+button {background:var(--accent)}
+button.quiet {background:#232b27;color:#edf4ee;border:1px solid #405348;font-size:13px;padding:9px 14px}
+dialog {width:min(460px,92vw);max-height:85vh;border:1px solid #405348;border-radius:20px;background:#17201b;color:#edf4ee;padding:24px;overflow:auto;text-align:left;box-shadow:0 16px 70px #0008}
+dialog::backdrop {background:#0009}
+dialog h2 {margin-top:0;font-size:22px}
+dialog h3 {font-size:15px;margin-top:24px}
+dialog input,dialog select {display:block;width:100%;border:1px solid #435747;border-radius:10px;background:#101713;color:#edf4ee;padding:10px;margin-bottom:12px;font:inherit}
+dialog label {margin-left:0}
+dialog form {max-width:none}
+#wolf-edit-links {list-style:none;padding:0;display:grid;gap:6px}
+#wolf-edit-links li {display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+#wolf-edit-links button {flex-shrink:0}
+.actions {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#wolf-status {color:#b6cbb8;font-size:13px;min-height:1em}
+[hidden] {display:none!important}
+@media (prefers-reduced-motion:reduce){nav a{transition:none}}
+@media(max-width:440px){.topbar{padding:10px 12px;flex-wrap:wrap}nav{grid-template-columns:repeat(2,minmax(0,1fr))}}

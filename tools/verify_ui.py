@@ -76,6 +76,26 @@ def check(exe, profile, expected_profile=None):
             print(url, data, flush=True)
             if not data.get("value", {}).get("wolf") or not data["value"].get("search") or data["value"].get("title") != "WOLF Browser":
                 raise RuntimeError("Packaged start page is not WOLF")
+        # Check the real settings UI and persistence on a new tab in the isolated CI profile.
+        call("WebDriver:Navigate", {"url": "about:newtab"})
+        def execute(script):
+            return call("WebDriver:ExecuteScript", {"script": script, "args": [], "newSandbox": True, "sandbox": "default"}).get("value")
+        until_ready = time.monotonic() + 15
+        while not execute("return document.documentElement.dataset.wolfReady === 'true';"):
+            if time.monotonic() >= until_ready:
+                raise RuntimeError("WOLF customization script did not initialize")
+            time.sleep(0.25)
+        execute("document.getElementById('wolf-settings').click(); const s=document.getElementById('wolf-theme'); s.value='ice';s.dispatchEvent(new Event('change')); document.getElementById('wolf-name').value='Test WOLF';document.getElementById('wolf-url').value='https://example.com/';document.getElementById('wolf-add').requestSubmit();")
+        call("WebDriver:Navigate", {"url": "about:blank"})
+        call("WebDriver:Navigate", {"url": "about:newtab"})
+        until_ready = time.monotonic() + 15
+        while not execute("return document.documentElement.dataset.wolfReady === 'true';"):
+            if time.monotonic() >= until_ready:
+                raise RuntimeError("WOLF customization did not reload")
+            time.sleep(0.25)
+        if not execute("return document.body.dataset.theme === 'ice' && Array.from(document.querySelectorAll('#wolf-links a')).some(a=>a.href==='https://example.com/');"):
+            raise RuntimeError("WOLF settings did not persist")
+        execute("document.getElementById('wolf-reset').click();")
         if expected_profile:
             call("Marionette:SetContext", {"value": "chrome"})
             deadline = time.monotonic() + 20

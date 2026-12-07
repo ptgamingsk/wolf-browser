@@ -16,7 +16,9 @@ class HomeTest(unittest.TestCase):
         base = Path(__file__).resolve().parents[1]
         parser = PageParser()
         parser.feed((base / "homepage/index.html").read_text(encoding="utf-8"))
-        self.assertFalse(any(tag in ("script", "iframe", "object") for tag, _ in parser.tags))
+        self.assertFalse(any(tag in ("iframe", "object") for tag, _ in parser.tags))
+        self.assertEqual([attrs.get("src") for tag, attrs in parser.tags if tag == "script"], ["start.js"])
+        self.assertTrue((base / "homepage/wolf-mark.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
         self.assertTrue(any(tag == "form" and attrs.get("action") == "https://www.google.com/search" for tag, attrs in parser.tags))
         self.assertTrue(any(tag == "meta" and "default-src 'none'" in attrs.get("content", "") for tag, attrs in parser.tags))
         self.assertTrue((base / "homepage/style.css").is_file())
