@@ -85,6 +85,8 @@ def check(exe, profile, expected_profile=None):
             if time.monotonic() >= until_ready:
                 raise RuntimeError("WOLF customization script did not initialize")
             time.sleep(0.25)
+        if not execute("return document.querySelectorAll('#wolf-links a .site-icon').length === 7 && Array.from(document.querySelectorAll('#wolf-links .site-icon')).every(i=>i.complete && i.naturalWidth>0);"):
+            raise RuntimeError("Bundled site icons did not load")
         execute("document.getElementById('wolf-settings').click(); const s=document.getElementById('wolf-theme'); s.value='ice';s.dispatchEvent(new Event('change')); document.getElementById('wolf-name').value='Test WOLF';document.getElementById('wolf-url').value='https://example.com/';document.getElementById('wolf-add').requestSubmit();")
         until_saved = time.monotonic() + 15
         while not execute("return document.getElementById('wolf-status').dataset.saved === 'true';"):
@@ -101,6 +103,8 @@ def check(exe, profile, expected_profile=None):
             if time.monotonic() >= until_ready:
                 raise RuntimeError("WOLF customization did not reload")
             time.sleep(0.25)
+        if not execute("return !!Array.from(document.querySelectorAll('#wolf-links a')).find(a=>a.href==='https://example.com/')?.querySelector('img.site-icon');"):
+            raise RuntimeError("Custom link icon fallback missing")
         if not execute("return document.body.dataset.theme === 'ice' && Array.from(document.querySelectorAll('#wolf-links a')).some(a=>a.href==='https://example.com/');"):
             raise RuntimeError("WOLF settings did not persist")
         execute("document.getElementById('wolf-reset').click();")

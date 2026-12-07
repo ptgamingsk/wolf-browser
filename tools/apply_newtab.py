@@ -29,7 +29,8 @@ GETTER = """    // WOLF static new tab
 # Only the two explicitly allowed internal start pages can request this
 # fixed, validated profile preference. Never expose a generic pref writer.
 WOLF_PARENT_CASES = '''      case "WOLF:ReadStartSettings":
-      case "WOLF:WriteStartSettings": {
+      case "WOLF:WriteStartSettings":
+      case "WOLF:ReadFavicon": {
         const wg = this.manager;
         const uri = wg?.documentURI?.spec;
         if (!Services.prefs.getBoolPref("wolf.newtab.enabled", true) ||
@@ -38,6 +39,26 @@ WOLF_PARENT_CASES = '''      case "WOLF:ReadStartSettings":
             !wg.documentPrincipal ||
             wg.documentPrincipal.originAttributes.privateBrowsingId !== 0) {
           return null;
+        }
+        if (message.name === "WOLF:ReadFavicon") {
+          const raw = message.data;
+          if (typeof raw !== "string" || raw.length > 2048) return null;
+          try {
+            const uri = Services.io.newURI(raw);
+            if (!(uri.schemeIs("https") || uri.schemeIs("http")) ||
+                !uri.host || uri.userPass) return null;
+            // Do not expose arbitrary history lookups; only saved quick links.
+            const saved = JSON.parse(Services.prefs.getStringPref("wolf.start.settings.v1", "null"));
+            if (!Array.isArray(saved?.links) || !saved.links.some(link => link.url === uri.spec)) return null;
+            const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+            const favicon = await PlacesUtils.favicons.getFaviconForPage(uri, 32);
+            const data = favicon?.dataURI?.spec;
+            if (typeof data !== "string" || data.length > 100000 ||
+                !/^data:image\/(?:png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|svg\+xml)[;,]/i.test(data)) return null;
+            return data;
+          } catch {
+            return null;
+          }
         }
         const key = "wolf.start.settings.v1";
         if (message.name === "WOLF:ReadStartSettings") {
@@ -84,7 +105,7 @@ def patch_storage(root: Path):
     c = child.read_text(encoding="utf-8")
     for page in ("about:newtab", "about:home"):
         anchor = '    "' + page + '": {\n'
-        entry = anchor + '      RPMSendQuery: ["WOLF:ReadStartSettings", "WOLF:WriteStartSettings"],\n'
+        entry = anchor + '      RPMSendQuery: ["WOLF:ReadStartSettings", "WOLF:WriteStartSettings", "WOLF:ReadFavicon"],\n'
         if entry not in a:
             if a.count(anchor) != 1:
                 raise RuntimeError("Unexpected about page allowlist")
@@ -127,7 +148,7 @@ def apply(root: Path, homepage: Path, icon: Path):
         raise RuntimeError("Unexpected jar manifest")
     data = "data:image/x-icon;base64," + base64.b64encode(icon.read_bytes()).decode("ascii")
     mark = "data:image/png;base64," + base64.b64encode((homepage / "wolf-mark.png").read_bytes()).decode("ascii")
-    html = html.replace("style-src 'self'; img-src 'self'; script-src 'self'", "style-src 'unsafe-inline'; img-src data:; script-src chrome://browser/content/wolf-start.js")
+    html = html.replace("style-src 'self'; img-src 'self' data:; script-src 'self'", "style-src 'unsafe-inline'; img-src data:; script-src chrome://browser/content/wolf-start.js")
     html = html.replace(tag, '<script src="chrome://browser/content/wolf-start.js" defer></script>')
     html = html.replace('href="wolf-mark.png"', 'href="' + mark + '"').replace('src="wolf-mark.png"', 'src="' + mark + '"')
     (content / "wolf-start.js").write_text(script, encoding="utf-8", newline="\n")

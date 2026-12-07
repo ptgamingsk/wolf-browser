@@ -65,3 +65,7 @@ Nový geometrický vlčí znak na domovskej stránke a favicon, zachovaný zelen
 ### 0.2.0 – oprava ukladania
 
 Prvý build prešiel kompiláciou a načítaním stránok, ale zlyhal test perzistencie nastavení. Interné stránky teraz používajú dve presne povolené správy cez natívny AboutNewTab actor a jednu profilovú preferenciu, nie localStorage. Rodičovský proces overuje URL stránky, top-level kontext, súkromné prehliadanie, zamknutú preferenciu, povolené témy, dĺžky a HTTP(S) adresy bez používateľských údajov. Súkromné okná nesmú čítať ani meniť trvalé nastavenia. Test čaká na potvrdenie uloženia a overí údaje aj v about:home. Starý lokálny file fallback zostáva oddelený. Testovací build zatiaľ nie je potvrdený.
+
+## 0.2.1 – ikony a vzhľad
+
+Domovská stránka a zoznam úprav zobrazujú lokálne zabalené značkové symboly Google, YouTube, Kick, Discord, Facebook, Gmail (Simple Icons, CC0, commit c2026b83a303ae69fbc3b685ef4edaa82968c53b; značky patria ich vlastníkom) a WOLF ikonu pre web PTGamingSK. Vlastné odkazy používajú uložený favicon cez Places, iba pre aktuálne uložené odkazy v nesúkromnom profile; pri nedostupnom symbole použijú zemeguľu. Žiadne dopyty na externé favicon služby ani automatické návštevy stránok. Karty, záložky a história ponechávajú natívny Gecko favicon systém; ich zobrazenie na používateľovom PC ešte nebolo overené. Oprava rozmerov a scrollovania panela. Zmenené Windows ikony generované z existujúceho wolf-mark.png. Experimentálna nepodpísaná verzia.

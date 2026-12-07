@@ -48,3 +48,11 @@ dialog form {max-width:none}
 [hidden] {display:none!important}
 @media (prefers-reduced-motion:reduce){nav a{transition:none}}
 @media(max-width:440px){.topbar{padding:10px 12px;flex-wrap:wrap}nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Site symbols are independent of the selected accent. */
+nav a b {background:#ffffff0b}
+.site-icon {display:block;object-fit:contain;flex-shrink:0}
+.edit-site {display:flex;align-items:center;gap:10px;min-width:0}
+.edit-site .site-icon {width:20px;height:20px}
+dialog {max-height:calc(100dvh - 48px);margin:auto;scroll-padding-top:24px}
+@media(min-width:740px){nav{max-width:760px;grid-template-columns:repeat(7,minmax(0,1fr))}}
