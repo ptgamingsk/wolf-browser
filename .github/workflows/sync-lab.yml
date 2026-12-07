@@ -1,0 +1,16 @@
+name: WOLF Sync Lab tests
+on:
+  push:
+    branches: [wolf-sync-lab]
+    paths: ['sync-lab/**', '.github/workflows/sync-lab.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test sync-lab/bookmarks.test.mjs
