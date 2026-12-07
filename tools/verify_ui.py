@@ -86,8 +86,16 @@ def check(exe, profile, expected_profile=None):
                 raise RuntimeError("WOLF customization script did not initialize")
             time.sleep(0.25)
         execute("document.getElementById('wolf-settings').click(); const s=document.getElementById('wolf-theme'); s.value='ice';s.dispatchEvent(new Event('change')); document.getElementById('wolf-name').value='Test WOLF';document.getElementById('wolf-url').value='https://example.com/';document.getElementById('wolf-add').requestSubmit();")
+        until_saved = time.monotonic() + 15
+        while not execute("return document.getElementById('wolf-status').dataset.saved === 'true';"):
+            if time.monotonic() >= until_saved:
+                info = execute("return {status:document.getElementById('wolf-status').textContent,api:typeof window.RPMSendQuery,theme:document.body.dataset.theme,links:Array.from(document.querySelectorAll('#wolf-links a'),a=>a.href)};")
+                raise RuntimeError(f"WOLF settings did not save: {info}")
+            time.sleep(0.25)
+        if not execute("return Array.from(document.querySelectorAll('#wolf-links a')).some(a=>a.href==='https://example.com/');"):
+            raise RuntimeError("WOLF link was not added")
         call("WebDriver:Navigate", {"url": "about:blank"})
-        call("WebDriver:Navigate", {"url": "about:newtab"})
+        call("WebDriver:Navigate", {"url": "about:home"})
         until_ready = time.monotonic() + 15
         while not execute("return document.documentElement.dataset.wolfReady === 'true';"):
             if time.monotonic() >= until_ready:
@@ -96,6 +104,11 @@ def check(exe, profile, expected_profile=None):
         if not execute("return document.body.dataset.theme === 'ice' && Array.from(document.querySelectorAll('#wolf-links a')).some(a=>a.href==='https://example.com/');"):
             raise RuntimeError("WOLF settings did not persist")
         execute("document.getElementById('wolf-reset').click();")
+        until_saved = time.monotonic() + 15
+        while not execute("return document.getElementById('wolf-status').dataset.saved === 'true';"):
+            if time.monotonic() >= until_saved:
+                raise RuntimeError("WOLF reset did not save")
+            time.sleep(0.25)
         if expected_profile:
             call("Marionette:SetContext", {"value": "chrome"})
             deadline = time.monotonic() + 20

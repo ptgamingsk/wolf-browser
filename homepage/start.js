@@ -28,18 +28,42 @@
       links: Array.isArray(raw?.links) ? raw.links.slice(0,16).map(safeLink).filter(Boolean) : defaults.map(x=>({...x}))
     };
   }
-  function read() {
-    try { return clean(JSON.parse(localStorage.getItem(KEY))); }
-    catch { return clean(null); }
-  }
-  let state = read();
-  function save() {
+  const internal = location.protocol === "about:";
+  let state = clean(null);
+  let pending = Promise.resolve();
+  let saveRevision = 0;
+  async function read() {
     try {
-      localStorage.setItem(KEY,JSON.stringify(state));
-      $("wolf-status").textContent = text("Uložené v tomto profile.","Uloženo v tomto profilu.");
-    } catch {
-      $("wolf-status").textContent = text("Úložisko nie je dostupné. Zmena platí iba do zatvorenia stránky.","Úložiště není dostupné. Změna platí pouze do zavření stránky.");
-    }
+      const raw = internal
+        ? await window.RPMSendQuery("WOLF:ReadStartSettings")
+        : localStorage.getItem(KEY);
+      return clean(JSON.parse(raw));
+    } catch { return clean(null); }
+  }
+  function save() {
+    const status = $("wolf-status");
+    const revision = ++saveRevision;
+    const snapshot = JSON.stringify(state);
+    status.dataset.saved = "pending";
+    status.textContent = text("Ukladám…","Ukládám…");
+    pending = pending.then(async () => {
+      try {
+        if (internal) {
+          if (await window.RPMSendQuery("WOLF:WriteStartSettings", snapshot) !== true) {
+            throw new Error("Profile settings not writable");
+          }
+        } else {
+          localStorage.setItem(KEY, snapshot);
+        }
+        if (revision !== saveRevision) return;
+        status.dataset.saved = "true";
+        status.textContent = text("Uložené v tomto profile.","Uloženo v tomto profilu.");
+      } catch {
+        if (revision !== saveRevision) return;
+        status.dataset.saved = "false";
+        status.textContent = text("Úložisko nie je dostupné. Zmena platí iba do zatvorenia stránky.","Úložiště není dostupné. Změna platí pouze do zavření stránky.");
+      }
+    });
   }
   function draw() {
     document.body.dataset.theme = state.theme;
@@ -88,8 +112,12 @@
     $("wolf-add").reset();
     save();draw();
   });
-  window.addEventListener("storage",event=>{if(event.key===KEY){state=read();draw();}});
-  draw();tick();setInterval(tick,15000);
-  $("wolf-settings").hidden=false;
-  document.documentElement.dataset.wolfReady="true";
+  if (!internal) window.addEventListener("storage",async event=>{if(event.key===KEY){state=await read();draw();}});
+  async function init() {
+    state=await read();
+    draw();tick();setInterval(tick,15000);
+    $("wolf-settings").hidden=false;
+    document.documentElement.dataset.wolfReady="true";
+  }
+  init();
 })();

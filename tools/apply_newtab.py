@@ -25,6 +25,85 @@ GETTER = """    // WOLF static new tab
       return "chrome://browser/content/wolf-newtab-" + language + ".html";
     }
 """
+
+# Only the two explicitly allowed internal start pages can request this
+# fixed, validated profile preference. Never expose a generic pref writer.
+WOLF_PARENT_CASES = '''      case "WOLF:ReadStartSettings":
+      case "WOLF:WriteStartSettings": {
+        const wg = this.manager;
+        const uri = wg?.documentURI?.spec;
+        if (!Services.prefs.getBoolPref("wolf.newtab.enabled", true) ||
+            !["about:newtab", "about:home"].includes(uri) ||
+            this.browsingContext !== this.browsingContext.top ||
+            !wg.documentPrincipal ||
+            wg.documentPrincipal.originAttributes.privateBrowsingId !== 0) {
+          return null;
+        }
+        const key = "wolf.start.settings.v1";
+        if (message.name === "WOLF:ReadStartSettings") {
+          return Services.prefs.getStringPref(key, "null");
+        }
+        const raw = message.data;
+        if (typeof raw !== "string" || raw.length > 48000 || Services.prefs.prefIsLocked(key)) {
+          return false;
+        }
+        try {
+          const value = JSON.parse(raw);
+          if (!value || !["wolf", "dark", "ice"].includes(value.theme) ||
+              !Array.isArray(value.links) || value.links.length > 16) {
+            return false;
+          }
+          const links = [];
+          for (const item of value.links) {
+            if (!item || typeof item.name !== "string" ||
+                !item.name.trim() || item.name.length > 40 ||
+                typeof item.url !== "string" || item.url.length > 2048) {
+              return false;
+            }
+            const uri = Services.io.newURI(item.url);
+            if (!(uri.schemeIs("https") || uri.schemeIs("http")) ||
+                !uri.host || uri.userPass) {
+              return false;
+            }
+            links.push({name: item.name, url: uri.spec});
+          }
+          Services.prefs.setStringPref(key, JSON.stringify({theme: value.theme, links}));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+'''
+def patch_storage(root: Path):
+    access = root / "toolkit/modules/RemotePageAccessManager.sys.mjs"
+    parent = root / "browser/actors/AboutNewTabParent.sys.mjs"
+    child = root / "browser/actors/AboutNewTabChild.sys.mjs"
+    # Unit-test fixtures can exercise the page patch independently.
+    a = access.read_text(encoding="utf-8")
+    b = parent.read_text(encoding="utf-8")
+    c = child.read_text(encoding="utf-8")
+    for page in ("about:newtab", "about:home"):
+        anchor = '    "' + page + '": {\n'
+        entry = anchor + '      RPMSendQuery: ["WOLF:ReadStartSettings", "WOLF:WriteStartSettings"],\n'
+        if entry not in a:
+            if a.count(anchor) != 1:
+                raise RuntimeError("Unexpected about page allowlist")
+            a = a.replace(anchor, entry)
+    anchor = "    switch (message.name) {\n"
+    if 'case "WOLF:ReadStartSettings":' not in b:
+        if b.count(anchor) != 1:
+            raise RuntimeError("Unexpected newtab parent actor")
+        b = b.replace(anchor, anchor + WOLF_PARENT_CASES)
+    # Do not inject Firefox's activity stream scripts over the custom document.
+    anchor = '    } else if (event.type == "DOMContentLoaded") {\n'
+    guard = '      if (this.document.getElementById("wolf-start-page")) return;\n'
+    if guard not in c:
+        if c.count(anchor) != 1:
+            raise RuntimeError("Unexpected newtab child actor")
+        c = c.replace(anchor, anchor + guard)
+    for path, data in ((access, a), (parent, b), (child, c)):
+        path.write_text(data, encoding="utf-8", newline="\n")
+
 def apply(root: Path, homepage: Path, icon: Path):
     redirect = root / "browser/components/newtab/AboutNewTabRedirector.sys.mjs"
     jar = root / "browser/base/jar.mn"
@@ -77,3 +156,4 @@ if __name__ == "__main__":
     p.add_argument("icon", type=Path)
     a = p.parse_args()
     apply(a.source, a.homepage, a.icon)
+    patch_storage(a.source)
