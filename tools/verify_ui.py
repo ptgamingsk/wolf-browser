@@ -1,0 +1,90 @@
+"""Test the actual packaged about:newtab DOM using local-only Marionette in CI."""
+import argparse
+import json
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+def read_packet(stream):
+    prefix = b""
+    while True:
+        c = stream.read(1)
+        if c == b":":
+            break
+        if not c or len(prefix) > 10 or not c.isdigit():
+            raise RuntimeError("Invalid Marionette packet")
+        prefix += c
+    n = int(prefix)
+    data = stream.read(n)
+    if len(data) != n:
+        raise RuntimeError("Truncated Marionette packet")
+    return json.loads(data)
+
+def check(exe, profile):
+    profile.mkdir(parents=True, exist_ok=True)
+    # This isolated CI profile is never packaged or distributed.
+    (profile / "user.js").write_text(
+        'user_pref("marionette.port", 2828);\n'
+        'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+        'user_pref("browser.aboutwelcome.enabled", false);\n'
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
+        encoding="utf-8")
+    p = subprocess.Popen([str(exe), "-headless", "-new-instance", "-profile", str(profile),
+                          "--marionette", "about:blank"])
+    sock = None
+    try:
+        until = time.monotonic() + 90
+        while time.monotonic() < until:
+            if p.poll() is not None:
+                raise RuntimeError("Browser exited before UI test")
+            try:
+                sock = socket.create_connection(("127.0.0.1", 2828), timeout=3)
+                break
+            except OSError:
+                time.sleep(1)
+        if sock is None:
+            raise RuntimeError("Local Marionette not available")
+        sock.settimeout(45)
+        stream = sock.makefile("rb")
+        hello = read_packet(stream)
+        if hello.get("marionetteProtocol") != 3:
+            raise RuntimeError("Unexpected protocol: " + str(hello))
+        ident = 0
+        def call(name, args):
+            nonlocal ident
+            ident += 1
+            payload = json.dumps([0, ident, name, args]).encode()
+            sock.sendall(str(len(payload)).encode() + b":" + payload)
+            result = read_packet(stream)
+            if result[:2] != [1, ident] or result[2]:
+                raise RuntimeError(f"{name}: {result}")
+            return result[3]
+        call("WebDriver:NewSession", {})
+        call("Marionette:SetContext", {"value": "content"})
+        for url in ("about:newtab", "about:home"):
+            call("WebDriver:Navigate", {"url": url})
+            data = call("WebDriver:ExecuteScript", {
+                "script": "return {title:document.title,wolf:!!document.querySelector('#wolf-start-page'),search:!!document.querySelector('form[action=\"https://www.google.com/search\"]')};",
+                "args": [], "newSandbox": True, "sandbox": "default"})
+            print(url, data, flush=True)
+            if not data.get("value", {}).get("wolf") or not data["value"].get("search") or data["value"].get("title") != "WOLF Browser":
+                raise RuntimeError("Packaged start page is not WOLF")
+        call("WebDriver:DeleteSession", {})
+    finally:
+        if sock:
+            sock.close()
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("exe", type=Path)
+    parser.add_argument("profile", type=Path)
+    a = parser.parse_args()
+    check(a.exe, a.profile)

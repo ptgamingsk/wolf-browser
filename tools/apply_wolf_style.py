@@ -23,6 +23,11 @@ CSS = '''
     --toolbarbutton-hover-background: #354037;
     --toolbarbutton-active-background: #415344;
     --toolbar-field-focus-border-color: #53fc18;
+    --focus-outline-color: #53fc18;
+  }
+  :root:not([privatebrowsingmode]):not([lwtheme]) #urlbar[focused] > #urlbar-background {
+    outline-color: #53fc18 !important;
+    border-color: #53fc18 !important;
   }
   :root:not([privatebrowsingmode]):not([lwtheme]) #TabsToolbar {
     background-color: #151816;

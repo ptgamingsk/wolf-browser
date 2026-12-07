@@ -1,8 +1,5 @@
 /* WOLF REBORN: two local, isolated Gecko profiles. Chrome UI only. */
-window.addEventListener("DOMContentLoaded", function initWolfProfileMenu(event) {
-  if (event.target !== document) {
-    return;
-  }
+window.addEventListener("load", function initWolfProfileMenu(event) {
   const button = document.getElementById("wolf-profile-menu");
   const defaultItem = document.getElementById("wolf-profile-default");
   const creatorItem = document.getElementById("wolf-profile-creator");

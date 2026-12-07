@@ -1,8 +1,5 @@
 /* WOLF local homepage. No webpage privileges or remote scripts. */
-window.addEventListener("DOMContentLoaded", function initWolfHome(event) {
-  if (event.target !== document) {
-    return;
-  }
+window.addEventListener("load", function initWolfHome(event) {
   try {
     if (Services.appinfo.OS !== "WINNT" || PrivateBrowsingUtils.isWindowPrivate(window)) {
       return;

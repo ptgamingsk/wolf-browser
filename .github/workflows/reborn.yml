@@ -69,6 +69,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_home.py C:\wolf-gecko tools/wolf-home.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/apply_newtab.py C:\wolf-gecko homepage branding/wolf.ico
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native Gecko frontend
         shell: pwsh
         run: |
@@ -104,6 +106,11 @@ jobs:
           if ($p.ExitCode -ne 0 -or !(Test-Path $homeShot)) { throw 'Homepage smoke test failed' }
           Copy-Item tools/launch-test.cmd $dist
           Copy-Item README.md $dist\WOLF-README.md
+      - name: Verify actual WOLF start-page content in packaged browser
+        shell: pwsh
+        run: |
+          python tools/verify_ui.py C:\wolf-gecko\obj-wolf\dist\firefox\firefox.exe "$env:RUNNER_TEMP\wolf-ui-test"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:

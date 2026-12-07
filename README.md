@@ -41,3 +41,7 @@ Statická stránka `wolf-home/index.html` sa balí s prehliadačom, obsahuje pô
 ## 0.1.4 – jednotný názov WOLF Browser
 
 Setup a zoznam nainštalovaných aplikácií zobrazujú WOLF Browser. Odkazy v ponuke Štart sú WOLF Browser a WOLF Browser - PTGamingSK; voliteľný odkaz na ploche je WOLF Browser. Inštalácia odstráni iba zastarané odkazy Gecko Test a Reborn Lab. AppId, inštalačný priečinok a oba profilové priečinky zostávajú nezmenené kvôli kompatibilite. Ak je stále nainštalovaný starý WebView2 WOLF 1.x, najprv ho odinštalujte, aby sa odkazy s rovnakým názvom neprekrývali. Nové vydanie je stále experimentálne a nepodpísané; upozornenie pri inštalácii zostáva. Táto zmena nerieši vzhľad stránky novej karty ani lokalizáciu jadra.
+
+## 0.1.5 – nová karta WOLF
+
+Lokálna statická stránka WOLF sa používa pri about:newtab aj about:home. Existujúce Gecko príznaky bezpečnosti, rozšírenia a voľba prázdnej karty zostávajú nezmenené. Stránka nemá skripty ani vzdialené obrázky; vyhľadávanie smeruje na Google až po odoslaní formulára. Česká verzia sa vyberá podľa locale Gecko cs, inak slovenská; kompletná lokalizácia Firefox rozhrania nie je hotová. Pokročilý používateľ môže cez about:config nastaviť wolf.newtab.enabled=false a vrátiť pôvodnú novú kartu. Vlastné domovské URL sa neprepíše. Test lokálneho Marionette v CI overuje skutočný DOM a titulok oboch about stránok. Produkčný prehliadač nemá Marionette automaticky zapnutý. Zelený fokus a neskoršie pripojenie menu sa musia overiť na reálnom okne. WOLF Update a Sync naďalej chýbajú.
