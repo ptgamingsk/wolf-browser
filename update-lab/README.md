@@ -18,3 +18,6 @@ The launcher starts an independent native check worker only if a compiled RSA pu
 
 ## Stage 5 — automatic CI controller
 A separate Windows CI-only controller waits for browser/helper processes to exit, verifies RSA-PSS-signed upgrade and rollback packages with an ephemeral public key, applies the real test installer, performs a smoke health check using a fresh disposable profile, restores the baseline on injected health failure, and writes a one-time notice only on success. The test harness closes its test browser; the controller never kills it. It is not shipped or connected to the native worker and cannot be used as a production updater. No durable crash journal, restart interlock or production signing key yet. Existing production branch remains unchanged. See PRODUCTION-SIGNING.md.
+
+## Stage 6 — owner public key pinned
+The owner-supplied RSA-3072 public key is pinned with a fingerprint self-test. A separate hard-coded activation gate remains false. Offline signing now accepts the encrypted private PEM through a local stdin passphrase and checks its public fingerprint. No private material was requested or added. The actual owner key pair has not been tested by signing; native build tests are required. No release or production installer controller yet.

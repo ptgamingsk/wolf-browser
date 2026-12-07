@@ -8,9 +8,20 @@ using System.Windows.Forms;
 
 internal static partial class Program
 {
-    // Production gate: intentionally empty until the owner provisions an offline key.
+    // Owner-provided public verification key. Private key stays offline.
     // Never trust a key downloaded alongside a manifest.
-    const string NativeUpdatePublicKeyPem="";
+    static readonly bool NativeUpdateActivationApproved=false;
+    const string NativeUpdatePublicKeyPem=@"-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxANVjj5IHSaijtdoj3L6
+SAcoVKrUq+Y1P7mfGJ7D9P8r8oCSQeYes8IF6qEb39HHzouu5or4UbMmp8Un70zT
+nU6xB1xzysenjiXKgNBsH30VYp9FcsBpPPZ6O4zUYvCmZUWyYE3OkcOstkiZwVEj
+7ETqnjxVDfKCskF4Y5iBRDJ9j41BFMyTyCgwo+PF0IzX2wiPqS8fKB9pINAH/Z0O
+8nYyTRtsy1zoCDcdbwxor1Egcw5yDffqlUGH0AXUW0SsrRQY2qBndti7M6/+eUdK
+zvLAU1vwvQ3M5smPXATFVrqafvdQP7Pl4EzgPae9hpKjUacvyAk3T0y/H0KVtosX
+4rPApeWApVoednPaUc1Pn9EsUTQOOXzB6mzeBx5BYBGoLs6CpzfY7CV7/tx+Izf4
+kVxawQ+NJa/2dT+NiWxhlf4VRNFNbHpr4BdlX3ZY/MlytF5ss2YI/wIZ207Fyo6m
+bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
+-----END PUBLIC KEY-----";
     const string NativeReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases/";
     const string NativeManifestUrl=NativeReleaseRoot+"latest/download/wolf-update-native.json";
     const long NativeMaxSetup=1024L*1024*1024;
@@ -27,7 +38,7 @@ internal static partial class Program
     }
     static bool NativeUpdateEnabled(string root)
     {
-        if(NativeUpdatePublicKeyPem.Length==0)return false;
+        if(!NativeUpdateActivationApproved||NativeUpdatePublicKeyPem.Length==0)return false;
         try {
             var p=Path.Combine(root,"wolf-update-enabled.txt");
             return File.Exists(p)&&new FileInfo(p).Length<=8&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0&&File.ReadAllText(p).Trim()=="1";
@@ -160,6 +171,8 @@ internal static partial class Program
     {
         var root=Path.Combine(Path.GetTempPath(),"wolf-native-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
         try{
+            using var pinned=RSA.Create();pinned.ImportFromPem(NativeUpdatePublicKeyPem);
+            if(pinned.KeySize!=3072||Convert.ToHexString(SHA256.HashData(pinned.ExportSubjectPublicKeyInfo())).ToLowerInvariant()!="d28362d3ee8549b353bf087dcfef0b3e28e78cb5fdff661f1bff0e24fc4cfb34")return false;
             using var key=RSA.Create(3072);
             var bytes=Encoding.UTF8.GetBytes("synthetic setup, never executable");
             long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
