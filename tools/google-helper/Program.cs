@@ -21,6 +21,73 @@ internal static class Program
         obj.TryGetProperty(key,out var v) && v.ValueKind==JsonValueKind.String ? v.GetString()! : "";
     static bool AvatarHost(Uri uri) => uri.Scheme=="https" && uri.IsDefaultPort && uri.UserInfo.Length==0 &&
         (uri.Host=="googleusercontent.com" || uri.Host.EndsWith(".googleusercontent.com",StringComparison.Ordinal));
+    static bool ValidLeaf(string leaf) => leaf=="Profile" || leaf=="Profile-PTGamingSK" ||
+        (leaf.Trim()==leaf && Regex.IsMatch(leaf,@"^Profile-WOLF-[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$"));
+    static bool ExistingProfile(string root,string leaf)
+    {
+        if(!ValidLeaf(leaf)) return false;
+        var path=Path.Combine(root,leaf);
+        return Directory.Exists(path) && (File.GetAttributes(path)&FileAttributes.ReparsePoint)==0;
+    }
+    static string ChooseProfile(string root)
+    {
+        var marker=Path.Combine(root,"wolf-last-profile.txt");
+        if(File.Exists(marker))
+        {
+            if(new FileInfo(marker).Length<=512 && (File.GetAttributes(marker)&FileAttributes.ReparsePoint)==0)
+            {
+                var leaf=File.ReadAllText(marker,Encoding.UTF8).TrimEnd('\r','\n');
+                if(ExistingProfile(root,leaf)) return leaf;
+            }
+            return "Profile"; // A stale or invalid marker never selects an arbitrary path.
+        }
+        // Migrate 0.2.2 installations: if exactly one profile has a saved
+        // Google identity, prefer it. Never inspect credentials or identity contents.
+        if(Directory.Exists(root))
+        {
+            var linked=Directory.EnumerateDirectories(root).Select(Path.GetFileName)
+                .Where(x=>x!=null && ExistingProfile(root,x) &&
+                    File.Exists(Path.Combine(root,x,"wolf-google-profile.json"))).Take(2).ToArray();
+            if(linked.Length==1) return linked[0]!;
+        }
+        return "Profile";
+    }
+    static int LaunchBrowser(string root)
+    {
+        Directory.CreateDirectory(root);
+        var leaf=ChooseProfile(root);
+        var profile=Path.Combine(root,leaf);
+        if(!Directory.Exists(profile) && leaf=="Profile") Directory.CreateDirectory(profile);
+        if(!ExistingProfile(root,leaf)) return 2;
+        var exe=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","firefox.exe"));
+        if(!File.Exists(exe)) return 2;
+        var start=new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)!};
+        start.ArgumentList.Add("-profile");
+        start.ArgumentList.Add(profile);
+        using var process=Process.Start(start);
+        return process==null ? 2 : 0;
+    }
+    static bool ProfileSelfTest()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"wolf-launch-test-"+RandomValue());
+        try {
+            Directory.CreateDirectory(Path.Combine(root,"Profile"));
+            Directory.CreateDirectory(Path.Combine(root,"Profile-PTGamingSK"));
+            Directory.CreateDirectory(Path.Combine(root,"Profile-WOLF-Test User"));
+            if(ChooseProfile(root)!="Profile") return false;
+            File.WriteAllText(Path.Combine(root,"Profile-PTGamingSK","wolf-google-profile.json"),"{}");
+            if(ChooseProfile(root)!="Profile-PTGamingSK") return false;
+            var marker=Path.Combine(root,"wolf-last-profile.txt");
+            File.WriteAllText(marker,"Profile-WOLF-Test User");
+            if(ChooseProfile(root)!="Profile-WOLF-Test User") return false;
+            File.WriteAllText(marker,"Profile");
+            if(ChooseProfile(root)!="Profile") return false;
+            File.WriteAllText(marker,@"..\outside");
+            if(ChooseProfile(root)!="Profile") return false;
+            File.WriteAllText(marker,"Profile-WOLF-Missing");
+            return ChooseProfile(root)=="Profile";
+        } finally { Directory.Delete(root,true); }
+    }
     static async Task<int> Main(string[] args)
     {
         if(args.Length==1 && args[0]=="--self-test")
@@ -29,18 +96,19 @@ internal static class Program
                !MatchState("abc","abc") || MatchState("abc","abd") ||
                !AvatarHost(new Uri("https://lh3.googleusercontent.com/a")) ||
                AvatarHost(new Uri("https://googleusercontent.com.example.org/a")) ||
-               AvatarHost(new Uri("http://lh3.googleusercontent.com/a"))) return 1;
+               AvatarHost(new Uri("http://lh3.googleusercontent.com/a")) || !ProfileSelfTest()) return 1;
             return 0;
         }
         try
         {
-            if(args.Length!=2 || (args[0]!="login" && args[0]!="disconnect")) return 2;
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
+            if(args.Length==1 && args[0]=="launch") return LaunchBrowser(root);
+            if(args.Length==2 && args[0]=="--check-profile") return ChooseProfile(root)==args[1] ? 0 : 1;
+            if(args.Length!=2 || (args[0]!="login" && args[0]!="disconnect")) return 2;
             var profile=Path.GetFullPath(args[1]);
             var leaf=Path.GetFileName(profile);
             if(!string.Equals(Path.GetDirectoryName(profile),root,StringComparison.OrdinalIgnoreCase) ||
-                !(leaf=="Profile" || leaf=="Profile-PTGamingSK" || Regex.IsMatch(leaf,@"^Profile-WOLF-[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$")) ||
-                !Directory.Exists(profile) || (File.GetAttributes(profile)&FileAttributes.ReparsePoint)!=0) return 2;
+                !ExistingProfile(root,leaf)) return 2;
             // Do not allow simultaneous sign-in and disconnect for the same local profile.
             using var gate=new FileStream(Path.Combine(profile,"wolf-google.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
             var identityPath=Path.Combine(profile,"wolf-google-profile.json");

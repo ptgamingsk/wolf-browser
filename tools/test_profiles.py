@@ -26,6 +26,10 @@ class ProfilePatchTest(unittest.TestCase):
             self.assertIn('if (!ev.isTrusted', main.read_text(encoding="utf-8"))
             self.assertIn("panel.insertBefore(button,mainMenu)", main.read_text(encoding="utf-8"))
             self.assertIn("wolf-profile-add", main.read_text(encoding="utf-8"))
+            self.assertIn("wolf-last-profile.txt", main.read_text(encoding="utf-8"))
+            self.assertIn("await rememberProfile(leaf)", main.read_text(encoding="utf-8"))
+            self.assertIn("fxa-toolbar-menu-button", css.read_text(encoding="utf-8"))
+            self.assertIn("26px", css.read_text(encoding="utf-8"))
     def test_bad_anchor(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

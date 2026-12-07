@@ -23,7 +23,23 @@ CSS = '''
   min-width: 32px;
   color: #53fc18;
 }
-#wolf-profile-menu .toolbarbutton-icon { width: 18px; height: 18px; }
+#wolf-profile-menu .toolbarbutton-icon {
+  display: block !important;
+  visibility: visible !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  max-width: 26px !important;
+  max-height: 26px !important;
+  border-radius: 50%;
+  object-fit: cover;
+  list-style-image: var(--wolf-profile-avatar, url("chrome://browser/content/wolf-brand.ico")) !important;
+}
+:root[wolf-profiles-active="true"] #nav-bar #fxa-toolbar-menu-button {
+  display: none !important;
+}
 #PanelUI-button > #wolf-profile-menu:not([hidden]) { display: flex !important; visibility: visible !important; }
 #wolf-profile-menu .toolbarbutton-text {
   display: flex !important;

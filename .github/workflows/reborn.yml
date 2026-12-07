@@ -37,8 +37,8 @@ jobs:
         run: |
           dotnet publish tools/google-helper/WolfGoogle.csproj -c Release -r win-x64 --self-contained true -o C:\wolf-google
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & C:\wolf-google\wolf-google.exe --self-test
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process C:\wolf-google\wolf-google.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Google helper / profile launcher self-test failed' }
       - name: Restore pinned Gecko Git objects
         id: gecko-cache
         uses: actions/cache/restore@v4
@@ -239,7 +239,9 @@ jobs:
             $linkPath = Join-Path $programs 'WOLF Browser.lnk'
             if (!(Test-Path $linkPath)) { throw 'Main WOLF shortcut missing' }
             $link = $shell.CreateShortcut($linkPath)
-            if ($link.TargetPath -ne $exe) { throw 'Incorrect main shortcut target' }
+            $launcher = Join-Path $dest 'wolf-google\wolf-google.exe'
+            if (!(Test-Path $launcher)) { throw 'Profile launcher missing' }
+            if ($link.TargetPath -ne $launcher -or $link.Arguments -ne 'launch') { throw 'Incorrect main shortcut target or arguments' }
             if (Test-Path $oldLink) { throw 'Legacy PTGamingSK shortcut was not removed' }
             if (!(Test-Path (Join-Path $dest 'wolf.ico'))) { throw 'WOLF icon missing' }
             foreach ($asset in @('index.html','style.css','wolf.ico','wolf-mark.png','start.js')) {
@@ -269,6 +271,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/verify_ui.py $exe (Join-Path $root 'Profile-PTGamingSK') --expected-profile creator
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Verify the installed launcher resolves a remembered profile and safe fallback.
+          $launcher = Join-Path (Split-Path $exe) 'wolf-google\wolf-google.exe'
+          $marker = Join-Path $root 'wolf-last-profile.txt'
+          foreach ($case in @(@{Value='Profile-PTGamingSK';Expected='Profile-PTGamingSK'},@{Value='Profile';Expected='Profile'},@{Value='..\outside';Expected='Profile'})) {
+            Set-Content -LiteralPath $marker -Value $case.Value -NoNewline -Encoding utf8
+            $p = Start-Process $launcher -ArgumentList @('--check-profile',$case.Expected) -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'Installed launcher profile resolution failed' }
+          }
+          Remove-Item -LiteralPath $marker -Force
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  WOLF-Browser-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii
       - name: Upload Setup only after installation tests

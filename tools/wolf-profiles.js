@@ -33,8 +33,18 @@ function initWolfProfileMenu() {
     }
     if (!current.parent?.equals(root) || !known(current.leafName)) return;
     const isCurrent = leaf => current.equals(targetFor(leaf));
+    const lastProfile = root.clone();
+    lastProfile.append("wolf-last-profile.txt");
+    async function rememberProfile(leaf) {
+      if (!known(leaf)) return;
+      try {
+        const target = targetFor(leaf);
+        if (!target.exists()) return;
+        await IOUtils.writeUTF8(lastProfile.path,leaf,{tmpPath:lastProfile.path+"."+crypto.randomUUID()+".tmp"});
+      } catch (_) { console.warn("WOLF could not save last selected profile"); }
+    }
     let launching = false;
-    function launch(leaf, ev) {
+    async function launch(leaf, ev) {
       if (!ev.isTrusted || launching || isCurrent(leaf)) return;
       launching = true;
       try {
@@ -45,6 +55,7 @@ function initWolfProfileMenu() {
         proc.init(exe);
         const args = ["-profile", target.path, "-new-window", "about:newtab"];
         proc.runwAsync(args, args.length);
+        await rememberProfile(leaf);
       } catch (error) {
         console.error("WOLF profile launch failed", error);
         Services.prompt.alert(window,"WOLF Browser",tr("Profil sa nepodarilo otvoriť.","Profil se nepodařilo otevřít.","Could not open profile."));
@@ -77,13 +88,17 @@ function initWolfProfileMenu() {
     }
     // The local Google identity is not a WOLF Sync or website login session.
     const brandIcon = "chrome://browser/content/wolf-brand.ico";
-    const identityFile = current.clone();
-    identityFile.append("wolf-google-profile.json");
+    function identityFor(leaf) {
+      const file=targetFor(leaf);
+      file.append("wolf-google-profile.json");
+      return file;
+    }
     let googleBusy = false;
     let googleIdentity = null;
-    async function refreshGoogle() {
+    async function readGoogleIdentity(leaf) {
       let identity = null;
       try {
+        const identityFile=identityFor(leaf);
         if (identityFile.exists() && !identityFile.isSymlink() && identityFile.fileSize <= 800000) {
           const value = await IOUtils.readJSON(identityFile.path);
           if (value?.provider === "google" && typeof value.name === "string" && value.name.length <= 100) {
@@ -93,10 +108,16 @@ function initWolfProfileMenu() {
           }
         }
       } catch (_) {}
+      return identity;
+    }
+    async function refreshGoogle() {
+      const identity=await readGoogleIdentity(current.leafName);
       googleIdentity=identity;
       const title=identity?.name || nameFor(current.leafName);
       button.setAttribute("label",title);
-      button.setAttribute("image",identity?.avatar || brandIcon);
+      const avatar=identity?.avatar || brandIcon;
+      button.setAttribute("image",avatar);
+      button.style.setProperty("--wolf-profile-avatar",'url("'+avatar+'")');
       button.setAttribute("tooltiptext","WOLF: "+title);
       button.setAttribute("aria-label","WOLF: "+title);
     }
@@ -123,6 +144,8 @@ function initWolfProfileMenu() {
           googleBusy=false;
           if (topic!=="process-finished" || proc.exitValue!==0) {
             Services.prompt.alert(window,"WOLF Browser",tr("Google operácia sa nepodarila alebo bola zrušená. Skontroluj konfiguráciu a testovací účet.","Operace Google se nezdařila nebo byla zrušena. Zkontroluj konfiguraci a testovací účet.","Google operation failed or was cancelled. Check configuration and test account."));
+          } else if (action==="login") {
+            void rememberProfile(current.leafName);
           }
           void refreshGoogle();
         }},false);
@@ -145,6 +168,9 @@ function initWolfProfileMenu() {
         const item = document.createXULElement("menuitem");
         item.id = leaf === "Profile" ? "wolf-profile-default" : leaf === "Profile-PTGamingSK" ? "wolf-profile-creator" : "wolf-profile-"+leaf.slice(prefix.length);
         item.setAttribute("label",nameFor(leaf));
+        void readGoogleIdentity(leaf).then(identity=>{
+          if (identity && item.isConnected) item.setAttribute("label",nameFor(leaf)+" — "+identity.name);
+        });
         item.setAttribute("type","radio");
         item.setAttribute("name","wolf-profiles");
         if (isCurrent(leaf)) {
@@ -187,6 +213,7 @@ function initWolfProfileMenu() {
     button.hidden=false;
     button.removeAttribute("hidden");
     button.removeAttribute("collapsed");
+    document.documentElement.setAttribute("wolf-profiles-active","true");
   } catch(error) { console.error("WOLF profile menu initialization failed",error); }
 }
 (function scheduleWolfProfiles(){

@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "0.2.2"
+#define AppVersion "0.2.3"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.2.2.0
+VersionInfoVersion=0.2.3.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -59,11 +59,11 @@ Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"; Flags: uninsneverunin
 Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"; Flags: uninsneveruninstall
 
 [Icons]
-Name: "{autoprograms}\WOLF Browser"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"
-Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"; Tasks: desktopicon
+Name: "{autoprograms}\WOLF Browser"; Filename: "{app}\wolf-google\wolf-google.exe"; Parameters: "launch"; IconFilename: "{app}\wolf.ico"
+Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\wolf-google\wolf-google.exe"; Parameters: "launch"; IconFilename: "{app}\wolf.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\wolf-google\wolf-google.exe"; Parameters: "launch"; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 function InitializeSetup(): Boolean;

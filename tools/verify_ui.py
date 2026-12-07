@@ -127,10 +127,13 @@ def check(exe, profile, expected_profile=None):
                          d?.getAttribute('checked')==='true' ? 'default' : '',
                        choices:!!d && !!c && !!document.getElementById('wolf-profile-add'),
                        anchored:b?.parentElement?.id==='PanelUI-button',
+                       googleControls:!!document.getElementById('wolf-google-login') && !!document.getElementById('wolf-google-disconnect'),
+                       mozillaButtonHidden:!document.getElementById('fxa-toolbar-menu-button') || getComputedStyle(document.getElementById('fxa-toolbar-menu-button')).display==='none',
+                       wolfIconSize: b?.querySelector('.toolbarbutton-icon')?.getBoundingClientRect().width || 0,
                        onScreen:!!b && b.getBoundingClientRect().right<=innerWidth && b.getBoundingClientRect().left>=0};""",
                     "args": [], "newSandbox": True, "sandbox": "default"})
                 v = data.get("value", {})
-                if v.get("visible") and v.get("choices") and v.get("anchored") and v.get("onScreen") and v.get("selected") == expected_profile:
+                if v.get("visible") and v.get("choices") and v.get("anchored") and v.get("onScreen") and v.get("googleControls") and v.get("mozillaButtonHidden") and v.get("wolfIconSize",0) >= 24 and v.get("selected") == expected_profile:
                     print("WOLF profile selector:", v, flush=True)
                     break
                 if time.monotonic() >= deadline:
