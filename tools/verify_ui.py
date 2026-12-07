@@ -123,9 +123,8 @@ def check(exe, profile, expected_profile=None):
                     const c=document.getElementById('wolf-profile-creator');
                     return {visible:!!b && !b.hidden && b.getBoundingClientRect().width>0 &&
                        b.getBoundingClientRect().height>0, label:b?.getAttribute('label'),
-                       selected: c?.getAttribute('checked')==='true' ? 'creator' :
-                         d?.getAttribute('checked')==='true' ? 'default' : '',
-                       choices:!!d && !!c && !!document.getElementById('wolf-profile-add'),
+                       selected: c?.getAttribute('checked')==='true' ? 'creator' : (!d && b?.getAttribute('label')==='Default profile' ? 'default' : ''),
+                       choices:!d && !!c && !!document.getElementById('wolf-profile-add'),
                        anchored:b?.parentElement?.id==='PanelUI-button',
                        googleControls:!!document.getElementById('wolf-google-login') && !!document.getElementById('wolf-google-disconnect'),
                        mozillaButtonHidden:!document.getElementById('fxa-toolbar-menu-button') || getComputedStyle(document.getElementById('fxa-toolbar-menu-button')).display==='none',

@@ -79,3 +79,6 @@ Odkaz WOLF Browser spúšťa lokálny launcher, ktorý vyberie posledný explici
 
 ## 0.2.4 – štartovací výber WOLF profilov
 Samostatné natívne okno Windows pred spustením Gecko, lokálne karty existujúcich profilov s uloženým Google menom a obrázkom (JPEG/PNG podporované, inak WOLF logo), pridanie profilu a voľba Zobraziť pri spustení (predvolene zapnutá). Pri vypnutí sa použije posledný zvolený profil. Ponuka v prehliadači umožní znovu otvoriť výber. Výber spúšťa jeden profil, ostatné existujúce okná nezatvára. Nemení Google konfiguráciu ani údaje profilov. Režim hosťa zatiaľ nie je implementovaný. CI testuje lokálne dáta a nastavenie, vizuálne zobrazenie vyžaduje ručný test na Windows. Experimentálna verzia.
+
+## 0.2.5 – kompaktný výber profilov
+Karty profilov sú zarovnané na stred, majú zaoblené rohy, väčšie fotografie, jemnú animáciu pri prechode myšou, samostatný symbol plus a tmavú lištu Windows. Predvolený profil je skrytý v oboch ponukách, jeho priečinok a dáta sa nemažú. Pri vypnutí výberu sa spúšťa posledný viditeľný profil alebo PTGamingSK, ak je dostupný. Pôvodný profil zostáva dostupný ako núdzová možnosť, ak neexistuje žiadny pomenovaný profil. CI kontroluje lokálne dáta a výber, vzhľad vyžaduje ručný test.

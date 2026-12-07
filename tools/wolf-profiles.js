@@ -155,7 +155,7 @@ function initWolfProfileMenu() {
       }
     }
     function render() {
-      const leaves = ["Profile","Profile-PTGamingSK"];
+      const leaves = ["Profile-PTGamingSK"];
       const entries = root.directoryEntries;
       try {
         while (entries.hasMoreElements()) {

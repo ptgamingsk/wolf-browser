@@ -37,9 +37,9 @@ internal static partial class Program
             if(new FileInfo(marker).Length<=512 && (File.GetAttributes(marker)&FileAttributes.ReparsePoint)==0)
             {
                 var leaf=File.ReadAllText(marker,Encoding.UTF8).TrimEnd('\r','\n');
-                if(ExistingProfile(root,leaf)) return leaf;
+                if(leaf!="Profile" && ExistingProfile(root,leaf)) return leaf;
             }
-            return "Profile"; // A stale or invalid marker never selects an arbitrary path.
+            return PreferredVisibleProfile(root); // A stale or invalid marker never selects an arbitrary path.
         }
         // Migrate 0.2.2 installations: if exactly one profile has a saved
         // Google identity, prefer it. Never inspect credentials or identity contents.
@@ -47,10 +47,21 @@ internal static partial class Program
         {
             var linked=Directory.EnumerateDirectories(root).Select(Path.GetFileName)
                 .Where(x=>x!=null && ExistingProfile(root,x) &&
-                    File.Exists(Path.Combine(root,x,"wolf-google-profile.json"))).Take(2).ToArray();
+                    x!="Profile" && File.Exists(Path.Combine(root,x,"wolf-google-profile.json"))).Take(2).ToArray();
             if(linked.Length==1) return linked[0]!;
         }
-        return "Profile";
+        return PreferredVisibleProfile(root);
+    }
+    static string PreferredVisibleProfile(string root)
+    {
+        if(ExistingProfile(root,"Profile-PTGamingSK"))return "Profile-PTGamingSK";
+        if(Directory.Exists(root))
+        {
+            var leaf=Directory.EnumerateDirectories(root).Select(Path.GetFileName)
+                .Where(x=>x!=null && x!="Profile" && ExistingProfile(root,x)).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+            if(leaf!=null)return leaf;
+        }
+        return "Profile"; // Recovery only, when no named profiles exist.
     }
     static int LaunchBrowser(string root, string? selected=null)
     {
@@ -75,18 +86,18 @@ internal static partial class Program
             Directory.CreateDirectory(Path.Combine(root,"Profile"));
             Directory.CreateDirectory(Path.Combine(root,"Profile-PTGamingSK"));
             Directory.CreateDirectory(Path.Combine(root,"Profile-WOLF-Test User"));
-            if(ChooseProfile(root)!="Profile") return false;
+            if(ChooseProfile(root)!="Profile-PTGamingSK") return false;
             File.WriteAllText(Path.Combine(root,"Profile-PTGamingSK","wolf-google-profile.json"),"{}");
             if(ChooseProfile(root)!="Profile-PTGamingSK") return false;
             var marker=Path.Combine(root,"wolf-last-profile.txt");
             File.WriteAllText(marker,"Profile-WOLF-Test User");
             if(ChooseProfile(root)!="Profile-WOLF-Test User") return false;
             File.WriteAllText(marker,"Profile");
-            if(ChooseProfile(root)!="Profile") return false;
+            if(ChooseProfile(root)!="Profile-PTGamingSK") return false;
             File.WriteAllText(marker,@"..\outside");
-            if(ChooseProfile(root)!="Profile") return false;
+            if(ChooseProfile(root)!="Profile-PTGamingSK") return false;
             File.WriteAllText(marker,"Profile-WOLF-Missing");
-            return ChooseProfile(root)=="Profile";
+            return ChooseProfile(root)=="Profile-PTGamingSK";
         } finally { Directory.Delete(root,true); }
     }
     static async Task<int> Main(string[] args)

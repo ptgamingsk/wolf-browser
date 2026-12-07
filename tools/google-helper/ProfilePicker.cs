@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -33,7 +34,7 @@ internal static partial class Program
         foreach(var dir in Directory.EnumerateDirectories(root).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
         {
             var leaf=Path.GetFileName(dir);
-            if(!ExistingProfile(root,leaf)) continue;
+            if(leaf=="Profile" || !ExistingProfile(root,leaf)) continue;
             string name="",avatar="";
             try {
                 var file=Path.Combine(dir,"wolf-google-profile.json");
@@ -86,11 +87,45 @@ internal static partial class Program
     {Text=text,ForeColor=color,Font=new Font("Segoe UI",size,style),TextAlign=ContentAlignment.MiddleCenter,AutoEllipsis=true,Dock=DockStyle.Fill};
     static Button ActionButton(string text)=>new()
     {Text=text,FlatStyle=FlatStyle.Flat,BackColor=Card,ForeColor=White,Font=new Font("Segoe UI",10,FontStyle.Bold),Cursor=Cursors.Hand,AutoSize=true,Padding=new Padding(8,3,8,3)};
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+    static void DarkTitleBar(Form form)
+    {
+        try {
+            int enabled=1;
+            DwmSetWindowAttribute(form.Handle,20,ref enabled,4);
+            int caption=21 | (24<<8) | (24<<16);
+            DwmSetWindowAttribute(form.Handle,35,ref caption,4);
+            int text=240 | (245<<8) | (242<<16);
+            DwmSetWindowAttribute(form.Handle,36,ref text,4);
+        } catch {}
+    }
+    static void RoundCard(Control card)
+    {
+        if(card.Width<32 || card.Height<32)return;
+        using var shape=new GraphicsPath();
+        int d=24,w=card.Width,h=card.Height;
+        shape.AddArc(0,0,d,d,180,90);shape.AddArc(w-d-1,0,d,d,270,90);
+        shape.AddArc(w-d-1,h-d-1,d,d,0,90);shape.AddArc(0,h-d-1,d,d,90,90);
+        shape.CloseFigure();
+        var previous=card.Region;card.Region=new Region(shape);previous?.Dispose();
+    }
+    static Bitmap PlusImage()
+    {
+        var bitmap=new Bitmap(96,96,PixelFormat.Format32bppPArgb);
+        using var g=Graphics.FromImage(bitmap);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        using var fill=new SolidBrush(Color.FromArgb(52,66,55));
+        using var pen=new Pen(Green,5){StartCap=LineCap.Round,EndCap=LineCap.Round};
+        g.FillEllipse(fill,2,2,92,92);g.DrawLine(pen,31,48,65,48);g.DrawLine(pen,48,31,48,65);
+        return bitmap;
+    }
     static Form BuildPicker(string root,Action<string> select)
     {
         var form=new Form{Text="WOLF Browser – Profily",StartPosition=FormStartPosition.CenterScreen,
-            ClientSize=new Size(960,620),MinimumSize=new Size(600,460),BackColor=Bg,ForeColor=White,
-            Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi,MaximizeBox=true};
+            ClientSize=new Size(880,560),MinimumSize=new Size(560,440),BackColor=Bg,ForeColor=White,
+            Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi,MaximizeBox=false,WindowState=FormWindowState.Normal};
+        form.HandleCreated+=(_,_)=>DarkTitleBar(form);
         try { form.Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"..","wolf.ico")); } catch {}
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(26,22,26,18),BackColor=Bg};
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));
@@ -103,8 +138,32 @@ internal static partial class Program
         layout.Controls.Add(logo,0,0);
         layout.Controls.Add(Caption("Kto používa WOLF Browser?",23,Green,FontStyle.Bold),0,1);
         layout.Controls.Add(Caption("Vyber svoj profil. Každý profil má vlastné záložky, históriu a nastavenia.",11,Muted),0,2);
-        var cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,FlowDirection=FlowDirection.LeftToRight,Padding=new Padding(8,10,8,10),BackColor=Bg};
+        // A centered, wrapping grid. Explicit rows center even when a window is resized.
+        var cards=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Bg};
         cards.Name="wolf-profile-cards";
+        var tiles=new List<Control>();
+        void ArrangeCards()
+        {
+            if(tiles.Count==0)return;
+            cards.SuspendLayout();
+            try {
+                var cellWidth=tiles[0].Width+20;
+                var cellHeight=tiles[0].Height+18;
+                var width=Math.Max(cellWidth,cards.ClientSize.Width-SystemInformation.VerticalScrollBarWidth);
+                var columns=Math.Max(1,Math.Min(tiles.Count,width/cellWidth));
+                var rows=(tiles.Count+columns-1)/columns;
+                var y0=Math.Max(8,(cards.ClientSize.Height-rows*cellHeight)/2);
+                for(int i=0;i<tiles.Count;i++){
+                    var row=i/columns;
+                    var count=Math.Min(columns,tiles.Count-row*columns);
+                    var x0=Math.Max(8,(width-count*cellWidth)/2+10);
+                    tiles[i].Location=new Point(x0+(i%columns)*cellWidth+cards.AutoScrollPosition.X,y0+row*cellHeight+cards.AutoScrollPosition.Y);
+                }
+                cards.AutoScrollMinSize=new Size(0,y0+rows*cellHeight+8);
+            } finally {cards.ResumeLayout();}
+        }
+        cards.SizeChanged+=(_,_)=>ArrangeCards();
+        form.Shown+=(_,_)=>ArrangeCards();
         bool chosen=false;
         void Choose(string leaf)
         {
@@ -118,21 +177,40 @@ internal static partial class Program
         }
         void AddCard(string title,string subtitle,Bitmap? image,Action click,string accessible)
         {
-            var tile=new TableLayoutPanel{Width=174,Height=198,ColumnCount=1,RowCount=3,
+            var tile=new TableLayoutPanel{Width=188,Height=218,ColumnCount=1,RowCount=3,
                 Margin=new Padding(8),Padding=new Padding(10),BackColor=Card,Cursor=Cursors.Hand,
                 AccessibleName=accessible,AccessibleRole=AccessibleRole.Grouping};
             tile.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
-            tile.RowStyles.Add(new RowStyle(SizeType.Absolute,102));
+            tile.RowStyles.Add(new RowStyle(SizeType.Absolute,118));
             tile.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             var top=Caption(title,11,White,FontStyle.Bold);
             var pic=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=image,Margin=new Padding(15,4,15,4)};
             pic.Disposed+=(_,_)=>pic.Image?.Dispose();
             var open=ActionButton(subtitle);open.Dock=DockStyle.Fill;open.AccessibleName=accessible;
             open.FlatAppearance.BorderColor=Color.FromArgb(62,78,67);
+            open.FlatAppearance.MouseOverBackColor=Color.FromArgb(49,70,47);
+            open.FlatAppearance.MouseDownBackColor=Color.FromArgb(61,89,55);
+            var hoverTimer=new System.Windows.Forms.Timer{Interval=16};
+            int hover=0;
+            hoverTimer.Tick+=(_,_)=>{
+                bool inside=tile.ClientRectangle.Contains(tile.PointToClient(Cursor.Position)) || open.Focused;
+                int next=Math.Clamp(hover+(inside?1:-1),0,8);
+                if(next==hover){hoverTimer.Stop();return;}
+                hover=next;
+                tile.BackColor=Color.FromArgb(37+hover*2,43+hover*3,41+hover);
+                if(hover==0||hover==8)hoverTimer.Stop();
+            };
+            foreach(Control c in new Control[]{tile,top,pic,open}){
+                c.MouseEnter+=(_,_)=>hoverTimer.Start();c.MouseLeave+=(_,_)=>hoverTimer.Start();
+            }
+            open.GotFocus+=(_,_)=>hoverTimer.Start();open.LostFocus+=(_,_)=>hoverTimer.Start();
+            tile.Disposed+=(_,_)=>hoverTimer.Dispose();
+            tile.SizeChanged+=(_,_)=>RoundCard(tile);
+            RoundCard(tile);
             open.AutoEllipsis=true;
             open.Click+=(_,_)=>click();
             foreach(Control c in new Control[]{tile,top,pic})c.Click+=(_,_)=>click();
-            tile.Controls.Add(top,0,0);tile.Controls.Add(pic,0,1);tile.Controls.Add(open,0,2);cards.Controls.Add(tile);
+            tile.Controls.Add(top,0,0);tile.Controls.Add(pic,0,1);tile.Controls.Add(open,0,2);tiles.Add(tile);cards.Controls.Add(tile);
         }
         foreach(var profile in GetPickerProfiles(root))
         {
@@ -140,7 +218,7 @@ internal static partial class Program
             AddCard(profile.Name,string.IsNullOrWhiteSpace(profile.GoogleName)?"Otvoriť profil":profile.GoogleName,
                 ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),"Otvoriť profil "+profile.Name);
         }
-        AddCard("Pridať profil"," + Pridať",BrandImage(),()=>{
+        AddCard("Pridať profil","+ Pridať",PlusImage(),()=>{
             using var dialog=new Form{Text="Nový WOLF profil",StartPosition=FormStartPosition.CenterParent,
                 FormBorderStyle=FormBorderStyle.FixedDialog,ClientSize=new Size(350,150),MaximizeBox=false,MinimizeBox=false,BackColor=Bg,ForeColor=White};
             var label=new Label{Text="Názov profilu",Left=16,Top=15,Width=310,ForeColor=White};
@@ -191,7 +269,7 @@ internal static partial class Program
             Directory.CreateDirectory(Path.Combine(root,"unrelated"));
             File.WriteAllText(Path.Combine(root,"Profile-WOLF-Example","wolf-google-profile.json"),"{\"provider\":\"google\",\"name\":\"Example account\",\"avatar\":\"\"}");
             var profiles=GetPickerProfiles(root);
-            if(profiles.Count!=2||!profiles.Any(p=>p.GoogleName=="Example account")||!ShowPickerAtStartup(root))return false;
+            if(profiles.Count!=1||profiles.Any(p=>p.Leaf=="Profile")||!profiles.Any(p=>p.GoogleName=="Example account")||!ShowPickerAtStartup(root))return false;
             AtomicText(PickerSetting(root),"0");
             if(ShowPickerAtStartup(root))return false;
             AtomicText(PickerSetting(root),"1");

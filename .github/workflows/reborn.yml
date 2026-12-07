@@ -276,7 +276,7 @@ jobs:
           # Verify the installed launcher resolves a remembered profile and safe fallback.
           $launcher = Join-Path (Split-Path $exe) 'wolf-google\wolf-google.exe'
           $marker = Join-Path $root 'wolf-last-profile.txt'
-          foreach ($case in @(@{Value='Profile-PTGamingSK';Expected='Profile-PTGamingSK'},@{Value='Profile';Expected='Profile'},@{Value='..\outside';Expected='Profile'})) {
+          foreach ($case in @(@{Value='Profile-PTGamingSK';Expected='Profile-PTGamingSK'},@{Value='Profile';Expected='Profile-PTGamingSK'},@{Value='..\outside';Expected='Profile-PTGamingSK'})) {
             Set-Content -LiteralPath $marker -Value $case.Value -NoNewline -Encoding utf8
             $p = Start-Process $launcher -ArgumentList @('--check-profile',$case.Expected) -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw 'Installed launcher profile resolution failed' }
