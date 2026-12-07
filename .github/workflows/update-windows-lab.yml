@@ -1,0 +1,38 @@
+name: WOLF Update - Windows installer integration lab
+on:
+  push:
+    branches: [wolf-update-lab]
+    paths: ['tools/google-helper/**', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', '.github/workflows/update-windows-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download previously tested Gecko build
+        uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Gecko-Windows-experimental
+          run-id: 47852286966
+          github-token: ${{ github.token }}
+          path: C:\wolf-gecko\obj-wolf\dist\firefox
+      - name: Download original Setup 0.3.0
+        uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Setup-x64-experimental
+          run-id: 47852286966
+          github-token: ${{ github.token }}
+          path: baseline-setup
+      - name: Native helper, signed staging and real installation test
+        shell: pwsh
+        run: ./update-lab/test-windows.ps1

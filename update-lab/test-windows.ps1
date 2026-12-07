@@ -1,0 +1,67 @@
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Disposable CI only' }
+$dist = 'C:\wolf-gecko\obj-wolf\dist\firefox'
+dotnet publish tools/google-helper/WolfGoogle.csproj -c Release -r win-x64 --self-contained true -o C:\wolf-helper
+if ($LASTEXITCODE) { throw 'Native helper build failed' }
+$helper = 'C:\wolf-helper\wolf-google.exe'
+foreach ($arg in @('--self-test','--picker-self-test')) {
+  $p = Start-Process $helper -ArgumentList $arg -Wait -PassThru
+  if ($p.ExitCode -ne 0) { throw "Native helper test failed: $arg" }
+}
+Remove-Item (Join-Path $dist 'wolf-google') -Recurse -Force
+Copy-Item C:\wolf-helper (Join-Path $dist 'wolf-google') -Recurse
+New-Item -ItemType Directory -Force branding | Out-Null
+Copy-Item (Join-Path $dist 'wolf.ico') branding/wolf.ico -Force
+$iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+if (!(Test-Path $iscc)) {
+  choco install innosetup -y --no-progress
+  if ($LASTEXITCODE) { throw 'Inno Setup installation failed' }
+}
+& $iscc '/DAppVersion=0.3.1' 'installer\WolfReborn.iss'
+if ($LASTEXITCODE) { throw 'Setup build failed' }
+node update-lab/stage-real-setup.mjs installer-output/WOLF-Browser-Setup-x64.exe "$env:RUNNER_TEMP\wolf-verified"
+if ($LASTEXITCODE) { throw 'Signed staging failed' }
+$dest = Join-Path $env:RUNNER_TEMP 'wolf-upgrade-fixture'
+$root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
+$profile = Join-Path $root 'Profile-PTGamingSK'
+$setupArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=slovak',('/DIR="' + $dest + '"'),'/TASKS=""')
+$base = (Resolve-Path baseline-setup/WOLF-Browser-Setup-x64.exe).Path
+$p = Start-Process $base -ArgumentList $setupArgs -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw 'Baseline Setup failed' }
+$exe = Join-Path $dest 'firefox.exe'
+function Smoke($name) {
+  $shot = Join-Path $env:RUNNER_TEMP "$name.png"
+  $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
+  if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw "Gecko smoke test failed: $name" }
+}
+Smoke 'before-update'
+$sentinel = Join-Path $profile 'wolf-test-preserve.txt'
+Set-Content $sentinel 'synthetic profile data' -Encoding utf8
+$prefs = Join-Path $profile 'prefs.js'
+$running = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'about:blank') -PassThru
+try {
+  Start-Sleep -Seconds 3
+  if ($running.HasExited) { throw 'Browser did not remain open' }
+  $check = Start-Process $helper -ArgumentList '--update-preflight' -Wait -PassThru
+  if ($check.ExitCode -ne 10) { throw 'Preflight did not block a running browser' }
+} finally {
+  # Disposable runner cleanup only; actual helper never terminates processes.
+  if (!$running.HasExited) { Stop-Process -Id $running.Id -Force; $running.WaitForExit() }
+  Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+$before = (Get-FileHash $prefs).Hash
+$check = Start-Process $helper -ArgumentList '--update-preflight' -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw 'Browser is not fully closed' }
+$verified = Join-Path $env:RUNNER_TEMP 'wolf-verified\verified-setup.exe'
+$expected = (Get-Content (Join-Path $env:RUNNER_TEMP 'wolf-verified\sha256.txt') -Raw).Trim()
+if ((Get-FileHash $verified -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Staged Setup changed' }
+$p = Start-Process $verified -ArgumentList $setupArgs -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw 'Test upgrade Setup failed' }
+if ((Get-FileHash $prefs).Hash -ne $before) { throw 'Setup changed profile preferences' }
+if ((Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data') { throw 'Profile data missing' }
+if ((Get-Content (Join-Path $root 'wolf-install-language.txt') -Raw).Trim() -ne 'sk') { throw 'Language changed' }
+if ((Get-Content (Join-Path $dest 'wolf-update-version.txt') -Raw).Trim() -ne '0.3.1') { throw 'Version marker missing' }
+$check = Start-Process (Join-Path $dest 'wolf-google\wolf-google.exe') -ArgumentList '--update-status' -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw 'Installed update helper failed' }
+Smoke 'after-update'
+'Real installer integration passed on disposable runner; no production release.' | Out-File $env:GITHUB_STEP_SUMMARY -Append
