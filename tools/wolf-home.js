@@ -26,19 +26,25 @@ window.addEventListener("load", function initWolfHome(event) {
     if (button) {
       button.addEventListener("command", ev => {
         if (ev.isTrusted) {
-          openTrustedLinkIn(url, "tab");
+          openTrustedLinkIn("about:home", "tab");
         }
       });
     }
     // Only initialize once, and never overwrite a user or policy preference.
     const marker = "wolf.homepage.initialized";
     const pref = "browser.startup.homepage";
+    // Migrate only the exact homepage URL written by earlier WOLF builds.
+    if (!Services.prefs.prefIsLocked(pref) &&
+        !Services.prefs.getBoolPref("browser.startup.homepage_override.extensionControlled", false) &&
+        Services.prefs.getStringPref(pref, "") === url) {
+      Services.prefs.clearUserPref(pref);
+    }
     if (!Services.prefs.getBoolPref(marker, false)) {
       if (!Services.prefs.prefHasUserValue(pref) &&
           !Services.prefs.prefIsLocked(pref) &&
           !Services.prefs.getBoolPref("browser.startup.homepage_override.extensionControlled", false) &&
           Services.prefs.getStringPref(pref, "") === "about:home") {
-        Services.prefs.setStringPref(pref, url);
+        // The built-in about:home is already the WOLF page; no file URL needed.
       }
       Services.prefs.setBoolPref(marker, true);
     }

@@ -239,6 +239,11 @@ jobs:
             if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw "Profile launch failed: $name" }
             if (!(Test-Path (Join-Path $profile 'prefs.js'))) { throw "Profile preferences not created: $name" }
           }
+          # Validate real chrome controls in both installed WOLF profiles.
+          python tools/verify_ui.py $exe (Join-Path $root 'Profile') --expected-profile default
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/verify_ui.py $exe (Join-Path $root 'Profile-PTGamingSK') --expected-profile creator
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  WOLF-Browser-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii
       - name: Upload Setup only after installation tests

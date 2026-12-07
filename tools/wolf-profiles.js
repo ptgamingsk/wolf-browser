@@ -1,5 +1,5 @@
 /* WOLF REBORN: two local, isolated Gecko profiles. Chrome UI only. */
-window.addEventListener("load", function initWolfProfileMenu(event) {
+function initWolfProfileMenu() {
   const button = document.getElementById("wolf-profile-menu");
   const defaultItem = document.getElementById("wolf-profile-default");
   const creatorItem = document.getElementById("wolf-profile-creator");
@@ -20,6 +20,9 @@ window.addEventListener("load", function initWolfProfileMenu(event) {
     const current = Services.dirsvc.get("ProfD", Ci.nsIFile);
     // Never open or change a profile outside the two WOLF lab directories.
     if (!current.equals(personal) && !current.equals(creator)) {
+      return;
+    }
+    if (button.dataset.wolfInitialized === "true") {
       return;
     }
     const isCreator = current.equals(creator);
@@ -61,8 +64,27 @@ window.addEventListener("load", function initWolfProfileMenu(event) {
     }
     defaultItem.addEventListener("command", ev => openProfile(personal, ev));
     creatorItem.addEventListener("command", ev => openProfile(creator, ev));
+    button.dataset.wolfInitialized = "true";
+    button.hidden = false;
     button.removeAttribute("hidden");
   } catch (error) {
     console.error("WOLF profile menu initialization failed", error);
   }
-}, { once: true });
+}
+// Run after native toolbar restoration, which can move or hide widgets.
+(function scheduleWolfProfiles() {
+  const topic = "browser-delayed-startup-finished";
+  if (gBrowserInit.delayedStartupFinished) {
+    initWolfProfileMenu();
+    return;
+  }
+  function ready(subject) {
+    if (subject !== window) return;
+    Services.obs.removeObserver(ready, topic);
+    window.removeEventListener("unload", cleanup);
+    initWolfProfileMenu();
+  }
+  function cleanup() { Services.obs.removeObserver(ready, topic); }
+  Services.obs.addObserver(ready, topic);
+  window.addEventListener("unload", cleanup, { once: true });
+})();

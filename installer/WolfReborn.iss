@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "0.1.5"
+#define AppVersion "0.1.6"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.1.5.0
+VersionInfoVersion=0.1.6.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -71,4 +71,21 @@ begin
   Result := True;
   if not WizardSilent then
     Result := MsgBox(CustomMessage('TestWarning'), mbConfirmation, MB_OKCANCEL) = IDOK;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Root, Ini: String;
+  I: Integer;
+begin
+  if CurStep <> ssPostInstall then Exit;
+  Root := ExpandConstant('{localappdata}\PTGamingSK\WOLF Reborn Lab\');
+  for I := 0 to 1 do begin
+    if I = 0 then Ini := Root + 'Profile\compatibility.ini'
+    else Ini := Root + 'Profile-PTGamingSK\compatibility.ini';
+    if FileExists(Ini) then begin
+      if not SetIniString('Compatibility', 'InvalidateCaches', '1', Ini) then
+        Log('Could not mark profile startup caches for refresh: ' + Ini);
+    end;
+  end;
 end;

@@ -5,9 +5,11 @@ import xml.etree.ElementTree as ET
 
 MARKER = 'id="wolf-profile-menu"'
 ANCHOR = '    <toolbaritem id="PanelUI-button"'
-MENU = '''    <toolbarbutton id="wolf-profile-menu"
+MENU = '''    <toolbaritem id="wolf-profile-container" skipintoolbarset="true" removable="false" overflows="false">
+    <toolbarbutton id="wolf-profile-menu"
                    class="toolbarbutton-1 chromeclass-toolbar-additional"
                    type="menu" label="Profiles" hidden="true"
+                   skipintoolbarset="true" image="chrome://browser/content/wolf-brand.ico"
                    removable="false" overflows="false">
       <menupopup id="wolf-profile-popup">
         <menuitem id="wolf-profile-default" type="radio" name="wolf-profiles"
@@ -16,6 +18,7 @@ MENU = '''    <toolbarbutton id="wolf-profile-menu"
                   label="PTGamingSK"/>
       </menupopup>
     </toolbarbutton>
+    </toolbaritem>
 
 '''
 CSS = '''
@@ -25,6 +28,7 @@ CSS = '''
   margin-inline: 4px;
   color: #53fc18;
 }
+#wolf-profile-menu .toolbarbutton-icon { width: 18px; height: 18px; }
 #wolf-profile-menu .toolbarbutton-text {
   display: -moz-box !important;
   visibility: visible !important;

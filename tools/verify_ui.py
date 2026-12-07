@@ -22,7 +22,7 @@ def read_packet(stream):
         raise RuntimeError("Truncated Marionette packet")
     return json.loads(data)
 
-def check(exe, profile):
+def check(exe, profile, expected_profile=None):
     profile.mkdir(parents=True, exist_ok=True)
     # This isolated CI profile is never packaged or distributed.
     (profile / "user.js").write_text(
@@ -76,6 +76,28 @@ def check(exe, profile):
             print(url, data, flush=True)
             if not data.get("value", {}).get("wolf") or not data["value"].get("search") or data["value"].get("title") != "WOLF Browser":
                 raise RuntimeError("Packaged start page is not WOLF")
+        if expected_profile:
+            call("Marionette:SetContext", {"value": "chrome"})
+            deadline = time.monotonic() + 20
+            while True:
+                data = call("WebDriver:ExecuteScript", {
+                    "script": """const b=document.getElementById('wolf-profile-menu');
+                    const d=document.getElementById('wolf-profile-default');
+                    const c=document.getElementById('wolf-profile-creator');
+                    return {visible:!!b && !b.hidden && b.getBoundingClientRect().width>0 &&
+                       b.getBoundingClientRect().height>0, label:b?.getAttribute('label'),
+                       selected: c?.getAttribute('checked')==='true' ? 'creator' :
+                         d?.getAttribute('checked')==='true' ? 'default' : '',
+                       choices:!!d && !!c};""",
+                    "args": [], "newSandbox": True, "sandbox": "default"})
+                v = data.get("value", {})
+                if v.get("visible") and v.get("choices") and v.get("selected") == expected_profile:
+                    print("WOLF profile selector:", v, flush=True)
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"WOLF profile selector not visible or incorrect: {v}")
+                time.sleep(0.5)
+            call("Marionette:SetContext", {"value": "content"})
         call("WebDriver:DeleteSession", {})
     finally:
         if sock:
@@ -92,5 +114,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("exe", type=Path)
     parser.add_argument("profile", type=Path)
+    parser.add_argument("--expected-profile", choices=("default", "creator"))
     a = parser.parse_args()
-    check(a.exe, a.profile)
+    check(a.exe, a.profile, a.expected_profile)
