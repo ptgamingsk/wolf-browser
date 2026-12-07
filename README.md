@@ -82,3 +82,6 @@ Samostatné natívne okno Windows pred spustením Gecko, lokálne karty existuj�
 
 ## 0.2.5 – kompaktný výber profilov
 Karty profilov sú zarovnané na stred, majú zaoblené rohy, väčšie fotografie, jemnú animáciu pri prechode myšou, samostatný symbol plus a tmavú lištu Windows. Predvolený profil je skrytý v oboch ponukách, jeho priečinok a dáta sa nemažú. Pri vypnutí výberu sa spúšťa posledný viditeľný profil alebo PTGamingSK, ak je dostupný. Pôvodný profil zostáva dostupný ako núdzová možnosť, ak neexistuje žiadny pomenovaný profil. CI kontroluje lokálne dáta a výber, vzhľad vyžaduje ručný test.
+
+## 0.2.6 – vlastné poradie profilov
+Karty pomenovaných profilov sa dajú presunúť myšou za názov, obrázok alebo voľnú plochu karty; klik na tlačidlo otvorí profil. Pri zameranom tlačidle funguje aj Alt+šípka vľavo/vpravo. Karta Pridať profil zostáva na konci. Poradie je uložené atomicky v lokálnom wolf-profile-order.json, nové profily sa doplnia na koniec a neplatné/duplicitné záznamy sa ignorujú. Profily ani ich Google identity sa nemenia. CI testuje uloženie, načítanie, nové a neplatné položky; interakcia myšou vyžaduje ručný test na Windows.

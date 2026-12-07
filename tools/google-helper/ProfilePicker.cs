@@ -51,7 +51,36 @@ internal static partial class Program
             } catch {}
             list.Add(new(leaf,LocalName(leaf),name,avatar));
         }
-        return list;
+        return ApplySavedOrder(root,list);
+    }
+    static string OrderFile(string root)=>Path.Combine(root,"wolf-profile-order.json");
+    // Order contains only local profile directory identifiers, never identity data.
+    static List<PickerProfile> ApplySavedOrder(string root,List<PickerProfile> profiles)
+    {
+        try {
+            var path=OrderFile(root);
+            if(!File.Exists(path) || new FileInfo(path).Length>65536 ||
+                (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) return profiles;
+            var order=JsonSerializer.Deserialize<string[]>(File.ReadAllText(path));
+            if(order==null)return profiles;
+            var available=profiles.ToDictionary(p=>p.Leaf,StringComparer.Ordinal);
+            var result=new List<PickerProfile>();
+            foreach(var leaf in order)
+                if(leaf!=null && available.Remove(leaf,out var profile))result.Add(profile);
+            foreach(var profile in profiles)
+                if(available.Remove(profile.Leaf))result.Add(profile);
+            return result;
+        } catch {return profiles;}
+    }
+    static void SaveOrder(string root,IEnumerable<string> leaves)
+    {
+        var order=leaves.ToArray();
+        if(order.Length!=order.Distinct(StringComparer.Ordinal).Count() ||
+            order.Any(leaf=>leaf=="Profile" || !ExistingProfile(root,leaf)))
+            throw new InvalidOperationException("Invalid profile order");
+        var json=JsonSerializer.Serialize(order);
+        if(Encoding.UTF8.GetByteCount(json)>65536)throw new InvalidOperationException("Profile order too large");
+        AtomicText(OrderFile(root),json);
     }
     static Bitmap? ReadAvatar(string data)
     {
@@ -137,11 +166,15 @@ internal static partial class Program
         logo.Disposed+=(_,_)=>logo.Image?.Dispose();
         layout.Controls.Add(logo,0,0);
         layout.Controls.Add(Caption("Kto používa WOLF Browser?",23,Green,FontStyle.Bold),0,1);
-        layout.Controls.Add(Caption("Vyber svoj profil. Každý profil má vlastné záložky, históriu a nastavenia.",11,Muted),0,2);
+        layout.Controls.Add(Caption("Vyber profil alebo potiahni kartu myšou a zmeň poradie.",11,Muted),0,2);
         // A centered, wrapping grid. Explicit rows center even when a window is resized.
         var cards=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Bg};
         cards.Name="wolf-profile-cards";
         var tiles=new List<Control>();
+        var tooltips=new ToolTip();
+        form.Disposed+=(_,_)=>tooltips.Dispose();
+        Control? draggedTile=null;
+        const string dragFormat="PTGamingSK.WOLF.ProfileOrder";
         void ArrangeCards()
         {
             if(tiles.Count==0)return;
@@ -162,6 +195,40 @@ internal static partial class Program
                 cards.AutoScrollMinSize=new Size(0,y0+rows*cellHeight+8);
             } finally {cards.ResumeLayout();}
         }
+        void MoveCard(Control source,int destination)
+        {
+            int from=tiles.IndexOf(source);
+            int last=tiles.Count-2; // The Add profile card is always last.
+            if(from<0 || from>last || destination<0 || destination>last || from==destination)return;
+            var updated=tiles.ToList();
+            updated.RemoveAt(from);
+            updated.Insert(destination,source);
+            try {
+                SaveOrder(root,updated.Select(c=>c.Tag).OfType<string>());
+                tiles.Clear();tiles.AddRange(updated);
+                for(int i=0;i<tiles.Count;i++){
+                    tiles[i].TabIndex=i;
+                    cards.Controls.SetChildIndex(tiles[i],i);
+                }
+                ArrangeCards();
+            } catch {
+                MessageBox.Show(form,"Poradie profilov sa nepodarilo uložiť.","WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
+        void EnableDrop(Control surface,Control target)
+        {
+            surface.AllowDrop=true;
+            void Over(object? sender,DragEventArgs e)
+            {
+                e.Effect=draggedTile!=null && draggedTile!=target &&
+                    e.Data?.GetDataPresent(dragFormat,false)==true ? DragDropEffects.Move : DragDropEffects.None;
+            }
+            surface.DragEnter+=Over;surface.DragOver+=Over;
+            surface.DragDrop+=(_,e)=>{
+                if(draggedTile==null || draggedTile==target || e.Data?.GetDataPresent(dragFormat,false)!=true)return;
+                MoveCard(draggedTile,Math.Min(tiles.IndexOf(target),tiles.Count-2));
+            };
+        }
         cards.SizeChanged+=(_,_)=>ArrangeCards();
         form.Shown+=(_,_)=>ArrangeCards();
         bool chosen=false;
@@ -175,11 +242,11 @@ internal static partial class Program
                 form.Close();
             } catch { chosen=false; MessageBox.Show(form,"Profil sa nepodarilo otvoriť.","WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
-        void AddCard(string title,string subtitle,Bitmap? image,Action click,string accessible)
+        void AddCard(string title,string subtitle,Bitmap? image,Action click,string accessible,string? leaf=null)
         {
             var tile=new TableLayoutPanel{Width=188,Height=218,ColumnCount=1,RowCount=3,
                 Margin=new Padding(8),Padding=new Padding(10),BackColor=Card,Cursor=Cursors.Hand,
-                AccessibleName=accessible,AccessibleRole=AccessibleRole.Grouping};
+                AccessibleName=accessible,AccessibleRole=AccessibleRole.Grouping,Tag=leaf,TabIndex=tiles.Count};
             tile.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
             tile.RowStyles.Add(new RowStyle(SizeType.Absolute,118));
             tile.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -209,14 +276,46 @@ internal static partial class Program
             RoundCard(tile);
             open.AutoEllipsis=true;
             open.Click+=(_,_)=>click();
-            foreach(Control c in new Control[]{tile,top,pic})c.Click+=(_,_)=>click();
+            // The button remains a normal accessible open action. On the picture,
+            // title or card background, a click opens and a drag changes order.
+            foreach(Control c in new Control[]{tile,top,pic})
+            {
+                if(leaf==null){c.Click+=(_,_)=>click();continue;}
+                Point? down=null;
+                tooltips.SetToolTip(c,"Potiahni kartu myšou a zmeň poradie.");
+                c.MouseDown+=(_,e)=>{if(e.Button==MouseButtons.Left)down=e.Location;};
+                c.MouseMove+=(_,e)=>{
+                    if(down is not Point origin || e.Button!=MouseButtons.Left)return;
+                    var size=SystemInformation.DragSize;
+                    var threshold=new Rectangle(origin.X-size.Width/2,origin.Y-size.Height/2,size.Width,size.Height);
+                    if(threshold.Contains(e.Location))return;
+                    down=null;draggedTile=tile;
+                    try{
+                        var data=new DataObject();data.SetData(dragFormat,false,leaf);
+                        c.DoDragDrop(data,DragDropEffects.Move);
+                    } finally {draggedTile=null;}
+                };
+                c.MouseUp+=(_,e)=>{
+                    bool isClick=down.HasValue && e.Button==MouseButtons.Left && c.ClientRectangle.Contains(e.Location);
+                    down=null;if(isClick)click();
+                };
+            }
+            foreach(Control c in new Control[]{tile,top,pic,open})EnableDrop(c,tile);
+            if(leaf!=null)
+            {
+                open.KeyDown+=(_,e)=>{
+                    if(!e.Alt || (e.KeyCode!=Keys.Left && e.KeyCode!=Keys.Right))return;
+                    e.Handled=true;e.SuppressKeyPress=true;
+                    MoveCard(tile,tiles.IndexOf(tile)+(e.KeyCode==Keys.Left?-1:1));
+                };
+            }
             tile.Controls.Add(top,0,0);tile.Controls.Add(pic,0,1);tile.Controls.Add(open,0,2);tiles.Add(tile);cards.Controls.Add(tile);
         }
         foreach(var profile in GetPickerProfiles(root))
         {
             var leaf=profile.Leaf;
             AddCard(profile.Name,string.IsNullOrWhiteSpace(profile.GoogleName)?"Otvoriť profil":profile.GoogleName,
-                ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),"Otvoriť profil "+profile.Name);
+                ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),"Otvoriť profil "+profile.Name,leaf);
         }
         AddCard("Pridať profil","+ Pridať",PlusImage(),()=>{
             using var dialog=new Form{Text="Nový WOLF profil",StartPosition=FormStartPosition.CenterParent,
@@ -270,6 +369,14 @@ internal static partial class Program
             File.WriteAllText(Path.Combine(root,"Profile-WOLF-Example","wolf-google-profile.json"),"{\"provider\":\"google\",\"name\":\"Example account\",\"avatar\":\"\"}");
             var profiles=GetPickerProfiles(root);
             if(profiles.Count!=1||profiles.Any(p=>p.Leaf=="Profile")||!profiles.Any(p=>p.GoogleName=="Example account")||!ShowPickerAtStartup(root))return false;
+            Directory.CreateDirectory(Path.Combine(root,"Profile-PTGamingSK"));
+            Directory.CreateDirectory(Path.Combine(root,"Profile-WOLF-New"));
+            SaveOrder(root,new[]{"Profile-WOLF-Example","Profile-PTGamingSK"});
+            if(!GetPickerProfiles(root).Select(p=>p.Leaf).SequenceEqual(new[]{"Profile-WOLF-Example","Profile-PTGamingSK","Profile-WOLF-New"}))return false;
+            AtomicText(OrderFile(root),JsonSerializer.Serialize(new[]{"Profile-WOLF-New","Profile-WOLF-New","Profile","../outside","Profile-WOLF-Missing","Profile-PTGamingSK"}));
+            if(!GetPickerProfiles(root).Select(p=>p.Leaf).SequenceEqual(new[]{"Profile-WOLF-New","Profile-PTGamingSK","Profile-WOLF-Example"}))return false;
+            AtomicText(OrderFile(root),"invalid JSON");
+            if(GetPickerProfiles(root).Count!=3)return false;
             AtomicText(PickerSetting(root),"0");
             if(ShowPickerAtStartup(root))return false;
             AtomicText(PickerSetting(root),"1");
