@@ -125,7 +125,16 @@ internal static partial class Program
         {
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
             if(args.Length==1 && (args[0]=="launch" || args[0]=="picker"))
+            {
+                // Refuse unresolved transactions before showing any interactive UI.
+                using(var entryGate=TryAcquireUpdateLaunchGate(root))
+                {
+                    if(entryGate==null)return 12;
+                    if(UpdateRecoveryRequired(root))return 13;
+                }
+                // LaunchBrowser rechecks under its own gate after profile selection.
                 return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);
+            }
             if(args.Length==1 && args[0]=="--update-launch-gate-test") { using var launchProbeGate=TryAcquireUpdateLaunchGate(root); return launchProbeGate==null?12:0; }
             if(args.Length==1 && args[0]=="--update-recovery-probe") return UpdateRecoveryRequired(root)?13:0;
             if(args.Length==1 && args[0]=="--native-update-self-test") return await NativeUpdateSelfTest() ? 0 : 1;

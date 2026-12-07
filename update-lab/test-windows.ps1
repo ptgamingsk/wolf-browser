@@ -129,8 +129,16 @@ $worker = Start-Process pwsh -ArgumentList $interruptArgs -PassThru
 if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 22 -or !(Test-Path $journal) -or (Test-Path $notice)) { throw 'Interrupted transaction fixture failed' }
 $probe = Start-Process $installed -ArgumentList '--update-recovery-probe' -Wait -PassThru
 if ($probe.ExitCode -ne 13) { throw 'Native recovery guard failed' }
-$probe = Start-Process $installed -ArgumentList 'launch' -Wait -PassThru
-if ($probe.ExitCode -ne 13) { throw 'Native launch did not block unresolved transaction' }
+# Both entry points must reject the transaction before showing profile-picker UI.
+foreach ($entry in @('launch','picker')) {
+  $probe = Start-Process $installed -ArgumentList $entry -PassThru
+  if (!$probe.WaitForExit(15000)) {
+    # Disposable test process only; never terminate user browser processes.
+    Stop-Process -Id $probe.Id -Force -ErrorAction SilentlyContinue
+    throw "Recovery guard opened interactive UI or stalled: $entry"
+  }
+  if ($probe.ExitCode -ne 13) { throw "Native entry did not block unresolved transaction: $entry" }
+}
 $worker = Start-Controller $false
 if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 21 -or (Test-Path $journal) -or (Get-Content $phase -Raw).Trim() -ne 'recovered-interrupted') { throw 'Interrupted transaction recovery failed' }
 if ((Get-FileHash $exe).Hash -ne $oldExeHash -or (Get-FileHash $installed).Hash -ne $oldHelperHash -or (Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data' -or (Test-Path $notice)) { throw 'Interrupted recovery lost original binaries or data' }
