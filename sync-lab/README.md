@@ -13,3 +13,20 @@ Next gate: review cryptographic and data-format choices, verify tests, then impl
 Gecko Places integration using official native APIs and isolated synthetic profiles.
 Select and test a supported storage provider, conflict handling and deletion semantics before real data.
 No automatic update or public release from this branch. Existing builds and profiles remain untouched.
+
+## Stage 2: shared folder transport
+The new shared-folder.mjs module exchanges encrypted per-device snapshots in a dedicated,
+trusted local directory. It can later be used with a desktop cloud client's synchronized
+directory, but no actual OneDrive/Google Drive/Dropbox account or client has been tested.
+Each device needs a unique generated ID and the same strong secret. No automatic task,
+credential store, browser registration, browser UI or installer integration is included.
+All snapshots are authenticated before replacement of the local device's file. The
+protocol is additive only; deleted bookmarks can return, folder structure and remote
+title changes are not synced. Use a single writer per device and a dedicated private
+directory; cloud conflicts, rollback, malicious directory contents and concurrent
+processes are not supported. Never use real bookmarks or secrets in this lab.
+The adapter for the Firefox WebExtensions bookmarks API is tested using simulated profiles,
+not a real Gecko instance. Tests run with Node.js 24:
+`node --test sync-lab/*.test.mjs`.
+Next gate: opt-in real Gecko integration with disposable profiles, a reviewed bridge
+between Gecko and the local filesystem, and a real cloud-client round trip.
