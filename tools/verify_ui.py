@@ -114,6 +114,19 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
             if time.monotonic() >= until_saved:
                 raise RuntimeError("WOLF reset did not save")
             time.sleep(0.25)
+        # Real packaged WOLF native settings page and preference controls.
+        call("WebDriver:Navigate", {"url": "about:preferences#wolfSettings"})
+        until_settings = time.monotonic() + 30
+        while not execute("return !!document.querySelector('#category-wolf-settings') && [...document.querySelectorAll('[data-l10n-id]')].some(e=>e.getAttribute('data-l10n-id')==='wolf-memory-heading' && e.getClientRects().length);"):
+            if time.monotonic() >= until_settings:
+                raise RuntimeError("WOLF settings pane did not render")
+            time.sleep(0.25)
+        # Native password/download managers must remain accessible. No real credentials.
+        for url in ("about:logins", "about:downloads", "about:processes", "about:unloads"):
+            call("WebDriver:Navigate", {"url": url})
+            if not execute("return document.documentURI.startsWith('about:') && !document.documentURI.startsWith('about:neterror');"):
+                raise RuntimeError("Native tool failed to open: " + url)
+        call("WebDriver:Navigate", {"url": "about:newtab"})
         # Confirm actual browser chrome receives the new style, not just source CSS.
         call("Marionette:SetContext", {"value": "chrome"})
         tab_style = execute("""const strip=document.getElementById('tabbrowser-tabs');

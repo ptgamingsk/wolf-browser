@@ -1,7 +1,7 @@
-name: WOLF Browser - Gecko development build
+name: WOLF Browser - Stability lab build
 on:
   push:
-    branches: [wolf-reborn]
+    branches: [wolf-stability-lab]
   workflow_dispatch:
 permissions:
   contents: read
@@ -147,6 +147,8 @@ jobs:
           if ($LASTEXITCODE -or (git -C $l10n rev-parse HEAD) -ne $revision) { throw 'Locale revision mismatch' }
           python tools/apply_languages.py C:\wolf-gecko $l10n
           if ($LASTEXITCODE) { throw 'Locale branding failed' }
+          python tools/apply_wolf_settings.py C:\wolf-gecko $l10n
+          if ($LASTEXITCODE) { throw 'WOLF settings patch failed' }
       - name: Restore Mozilla download caches
         id: moz-cache
         uses: actions/cache/restore@v4
