@@ -13,6 +13,7 @@ jobs:
       MOZILLABUILD: C:\mozilla-build
       MOZBUILD_STATE_PATH: C:\wolf-mozbuild
       MOZCONFIG: C:\wolf-gecko\mozconfig
+      GECKO_REVISION: bc2fd94327402b85e44e1b47866d88fd420b0b05
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,20 +27,74 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check tools/wolf-home.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Check disk and clone pinned upstream
+      - name: Restore pinned Gecko Git objects
+        id: gecko-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: C:\wolf-gecko\.git
+          key: gecko-git-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }
+      - name: Check disk and prepare pinned upstream
+        id: gecko-source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Get-PSDrive C | Format-List
-          git init C:\wolf-gecko
-          if ($LASTEXITCODE) { throw 'git init failed' }
-          git -C C:\wolf-gecko remote add origin https://github.com/mozilla-firefox/firefox.git
-          git -C C:\wolf-gecko fetch --depth=50 --filter=blob:none origin bc2fd94327402b85e44e1b47866d88fd420b0b05
-          if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
-          git -C C:\wolf-gecko checkout --detach FETCH_HEAD
-          if ($LASTEXITCODE) { throw 'Upstream checkout failed' }
-          $rev = git -C C:\wolf-gecko rev-parse HEAD
-          if ($rev -ne 'bc2fd94327402b85e44e1b47866d88fd420b0b05') { throw 'Revision mismatch' }
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+          $source = 'C:\wolf-gecko'
+          $revision = $env:GECKO_REVISION
+          $gitDir = Join-Path $source '.git'
+          $remote = 'https://github.com/mozilla-firefox/firefox.git'
+          $reused = $false
+          if (Test-Path $gitDir) {
+            $cachedRevision = git -C $source rev-parse --verify HEAD
+            $validHead = $LASTEXITCODE -eq 0 -and $cachedRevision -eq $revision
+            $cachedRemote = git -C $source remote get-url origin
+            if ($validHead -and $LASTEXITCODE -eq 0 -and $cachedRemote -eq $remote) {
+              # The cache contains Git objects, not a patched working tree.
+              # Recreate the index to materialize a fresh checkout.
+              $index = Join-Path $gitDir 'index'
+              if (Test-Path $index) { Remove-Item -LiteralPath $index -Force }
+              git -C $source checkout --force --detach $revision
+              $reused = $LASTEXITCODE -eq 0
+            }
+            if (!$reused) {
+              Write-Warning 'Cached source could not be restored; fetching pristine upstream.'
+              Remove-Item -LiteralPath $source -Force -Recurse
+            }
+          }
+          if (!$reused) {
+            git init $source
+            if ($LASTEXITCODE) { throw 'git init failed' }
+            git -C $source remote add origin $remote
+            if ($LASTEXITCODE) { throw 'remote setup failed' }
+            git -C $source fetch --depth=50 --filter=blob:none origin $revision
+            if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
+            git -C $source checkout --detach FETCH_HEAD
+            if ($LASTEXITCODE) { throw 'Upstream checkout failed' }
+          }
+          $rev = git -C $source rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $rev -ne $revision) { throw 'Revision mismatch' }
+          git -C $source diff --quiet HEAD --
+          if ($LASTEXITCODE -ne 0) { throw 'Upstream working tree is not clean' }
+          $timer.Stop()
+          "Source preparation: $([math]::Round($timer.Elapsed.TotalSeconds,1)) seconds; reused Git objects: $reused" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - name: Save clean Gecko Git objects before applying WOLF patches
+        if: steps.gecko-source.outcome == 'success' && steps.gecko-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: C:\wolf-gecko\.git
+          key: gecko-git-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }
+      - name: Restore Mozilla download caches
+        id: moz-cache
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            C:\wolf-mozbuild\toolchains
+            C:\wolf-mozbuild\package-frontend
+          key: mozilla-downloads-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }-${ hashFiles('mozconfig') }
       - name: Install MozillaBuild on disposable runner
         shell: pwsh
         run: |
@@ -72,6 +127,7 @@ jobs:
           python tools/apply_newtab.py C:\wolf-gecko homepage branding/wolf.ico
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native Gecko frontend
+        id: gecko-build
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -82,6 +138,15 @@ jobs:
             python mach --no-interactive package
             if ($LASTEXITCODE) { throw 'Gecko packaging failed' }
           } finally { Pop-Location }
+      - name: Save Mozilla download caches after build
+        if: steps.gecko-build.outcome == 'success' && steps.moz-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: |
+            C:\wolf-mozbuild\toolchains
+            C:\wolf-mozbuild\package-frontend
+          key: mozilla-downloads-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }-${ hashFiles('mozconfig') }
       - name: Check native executable and launch headless
         shell: pwsh
         run: |
