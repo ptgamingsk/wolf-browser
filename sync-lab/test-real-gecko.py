@@ -1,0 +1,141 @@
+"""CI-only real WOLF Gecko Places roundtrip in disposable profiles."""
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from verify_ui import read_packet
+
+FOLDER = "wolfSyncLab_"
+A = {"url":"https://example.com/", "title":"First test"}
+B = {"url":"https://example.org/", "title":"Second test"}
+
+SCRIPT = """
+const [seed, entries, done] = arguments;
+(async () => {
+  const {PlacesUtils} = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
+  const b = PlacesUtils.bookmarks;
+  const guid = "wolfSyncLab_";
+  let folder = await b.fetch(guid);
+  if (!folder) {
+    folder = await b.insert({guid, parentGuid:b.unfiledGuid, type:b.TYPE_FOLDER, title:"WOLF Sync Lab"});
+    await b.insert({parentGuid:guid, url:seed.url, title:seed.title});
+  }
+  if (folder.title !== "WOLF Sync Lab" || folder.parentGuid !== b.unfiledGuid || folder.type !== b.TYPE_FOLDER)
+    throw Error("Unexpected test folder");
+  async function list() {
+    const result = [];
+    await b.fetch({parentGuid:guid}, item => {
+      if (item.type === b.TYPE_BOOKMARK) result.push({url:item.url.href, title:item.title});
+    });
+    return result;
+  }
+  if (entries) {
+    const seen = new Set((await list()).map(item=>item.url));
+    for (const item of entries) {
+      const url = new URL(item.url);
+      if (!["http:","https:"].includes(url.protocol) || url.username || url.password)
+        throw Error("Invalid test URL");
+      if (!seen.has(url.href)) {
+        await b.insert({parentGuid:guid,url:url.href,title:item.title});
+        seen.add(url.href);
+      }
+    }
+  }
+  done({bookmarks:await list()});
+})().catch(error=>done({error:String(error)}));
+"""
+
+def cycle(exe, profile, directory, device, seed):
+    profile.mkdir(exist_ok=True)
+    (profile / "user.js").write_text(
+        'user_pref("marionette.port", 2828);\n'
+        'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+        'user_pref("browser.aboutwelcome.enabled", false);\n'
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
+        encoding="utf-8")
+    env = os.environ.copy()
+    env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
+    process = subprocess.Popen([str(exe), "-headless", "-new-instance", "-profile", str(profile),
+                                "--marionette", "about:blank"], env=env)
+    sock = None
+    try:
+        until = time.monotonic() + 90
+        while time.monotonic() < until:
+            if process.poll() is not None:
+                raise RuntimeError("Test browser exited")
+            try:
+                sock = socket.create_connection(("127.0.0.1",2828),timeout=3)
+                break
+            except OSError:
+                time.sleep(1)
+        if sock is None:
+            raise RuntimeError("No test Marionette connection")
+        sock.settimeout(45)
+        with sock.makefile("rb") as stream:
+            if read_packet(stream).get("marionetteProtocol") != 3:
+                raise RuntimeError("Unexpected protocol")
+            ident = 0
+            def call(name,args):
+                nonlocal ident
+                ident += 1
+                raw = json.dumps([0,ident,name,args]).encode()
+                sock.sendall(str(len(raw)).encode()+b":"+raw)
+                reply = read_packet(stream)
+                if reply[:2] != [1,ident] or reply[2]:
+                    raise RuntimeError(f"{name}: {reply}")
+                return reply[3]
+            call("WebDriver:NewSession",{})
+            call("Marionette:SetContext",{"value":"chrome"})
+            def places(entries):
+                value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[seed,entries],
+                    "newSandbox":True,"sandbox":"default"}).get("value",{})
+                if "error" in value or "bookmarks" not in value:
+                    raise RuntimeError(str(value))
+                return value["bookmarks"]
+            local = places(None)
+            request = {"directory":str(directory),"deviceId":device,
+                       "passphrase":"synthetic-only-gecko-roundtrip-secret","local":local}
+            bridge = Path(__file__).with_name("ci-exchange.mjs")
+            output = subprocess.run(["node",str(bridge)],input=json.dumps(request),text=True,
+                                    capture_output=True,check=True,timeout=60)
+            merged = json.loads(output.stdout)
+            result = places(merged)
+            call("WebDriver:DeleteSession",{})
+            return result
+    finally:
+        if sock:
+            sock.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("exe",type=Path)
+    exe = parser.parse_args().exe.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="wolf-gecko-sync-ci-") as directory:
+        root = Path(directory)
+        shared = root / "shared"
+        shared.mkdir()
+        one, two = root / "one", root / "two"
+        d1,d2 = "a"*32,"b"*32
+        assert cycle(exe,one,shared,d1,A) == [A]
+        result = cycle(exe,two,shared,d2,B)
+        assert sorted(result,key=lambda x:x["url"]) == [A,B], result
+        result = cycle(exe,one,shared,d1,A)
+        assert sorted(result,key=lambda x:x["url"]) == [A,B], result
+        result = cycle(exe,two,shared,d2,B)
+        assert sorted(result,key=lambda x:x["url"]) == [A,B], result
+        assert len(list(shared.glob("*.wbs"))) == 2
+        print("Real WOLF Gecko test profiles exchanged synthetic bookmarks without duplicates.")
