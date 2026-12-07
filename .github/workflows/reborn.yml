@@ -93,11 +93,11 @@ jobs:
           $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Headless smoke test timed out' }
           if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Headless smoke test failed' }
-          $home = Join-Path $dist 'wolf-home'
-          New-Item -ItemType Directory -Force $home | Out-Null
-          Copy-Item homepage/* $home
-          Copy-Item branding/wolf.ico $home
-          $page = ([System.Uri](Join-Path $home 'index.html')).AbsoluteUri
+          $wolfHomeDir = Join-Path $dist 'wolf-home'
+          New-Item -ItemType Directory -Force $wolfHomeDir | Out-Null
+          Copy-Item homepage/* $wolfHomeDir
+          Copy-Item branding/wolf.ico $wolfHomeDir
+          $page = ([System.Uri](Join-Path $wolfHomeDir 'index.html')).AbsoluteUri
           $homeShot = Join-Path $env:RUNNER_TEMP 'wolf-home.png'
           $p = Start-Process $exe -ArgumentList @('-headless','-new-instance','-profile',('"' + $profile + '"'),'-screenshot',('"' + $homeShot + '"'),$page) -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Homepage test timed out' }
