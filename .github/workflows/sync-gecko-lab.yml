@@ -1,0 +1,28 @@
+name: WOLF Sync Lab - real Gecko integration
+on:
+  push:
+    branches: [wolf-sync-lab]
+    paths: ['sync-lab/ci-exchange.mjs', 'sync-lab/test-real-gecko.py', '.github/workflows/sync-gecko-lab.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Gecko-Windows-experimental
+          run-id: 47852286966
+          github-token: ${{ github.token }}
+          path: gecko-test-build
+      - name: Test real Gecko Places with disposable profiles
+        run: python sync-lab/test-real-gecko.py gecko-test-build/firefox.exe
