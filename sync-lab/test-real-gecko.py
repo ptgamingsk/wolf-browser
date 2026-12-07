@@ -32,18 +32,24 @@ const done = arguments[arguments.length - 1];
   if (folder.title !== "WOLF Sync Lab" || folder.parentGuid !== b.unfiledGuid || folder.type !== b.TYPE_FOLDER)
     throw Error("Unexpected test folder");
   async function list() {
+    // Native Places tree API uses uri strings, not fetch().childCount.
+    const tree = await PlacesUtils.promiseBookmarksTree(guid);
+    if (!tree || tree.guid !== guid || tree.typeCode !== b.TYPE_FOLDER ||
+        tree.parentGuid !== b.unfiledGuid || tree.title !== "WOLF Sync Lab")
+      throw Error("Unexpected test folder tree");
+    const children = tree.children ?? [];
+    if (!Array.isArray(children) || children.length > 5000)
+      throw Error("Invalid test folder tree children");
     const result = [];
-    const current = await b.fetch(guid);
-    if (!current || !Number.isInteger(current.childCount) || current.childCount > 5000)
-      throw Error("Unexpected test folder child count");
-    for (let index = 0; index < current.childCount; index++) {
-      const item = await b.fetch({parentGuid:guid,index});
-      if (!item) throw Error("Missing child at index " + index);
-      if (item.type === b.TYPE_BOOKMARK) result.push({url:item.url.href, title:item.title});
+    for (const item of children) {
+      if (item.typeCode !== b.TYPE_BOOKMARK || typeof item.uri !== "string")
+        throw Error("Unexpected item in flat test folder");
+      result.push({url:item.uri, title:item.title ?? ""});
     }
     return result;
   }
-  if (entries) {
+  if (entries !== null) {
+    if (!Array.isArray(entries)) throw Error("Invalid incoming bookmarks");
     const seen = new Set((await list()).map(item=>item.url));
     for (const item of entries) {
       const url = new URL(item.url);
@@ -55,8 +61,8 @@ const done = arguments[arguments.length - 1];
       }
     }
   }
-  done({bookmarks:await list()});
-})().catch(error=>done({error:String(error)}));
+  done(JSON.stringify({bookmarks:await list()}));
+})().catch(error=>done(JSON.stringify({error:String(error),stack:error.stack})));
 """
 
 def cycle(exe, profile, directory, device, seed, port):
@@ -111,8 +117,11 @@ def cycle(exe, profile, directory, device, seed, port):
             call("WebDriver:NewSession",{})
             call("Marionette:SetContext",{"value":"chrome"})
             def places(entries):
-                value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[json.dumps(seed),json.dumps(entries)],
-                    "newSandbox":True,"sandbox":"default"}).get("value",{})
+                raw_value = call("WebDriver:ExecuteAsyncScript",{"script":SCRIPT,"args":[json.dumps(seed),json.dumps(entries)],
+                    "newSandbox":True,"sandbox":"default"}).get("value")
+                if not isinstance(raw_value,str):
+                    raise RuntimeError(f"Unexpected Marionette result: {raw_value!r}")
+                value = json.loads(raw_value)
                 if "error" in value or "bookmarks" not in value:
                     raise RuntimeError(str(value))
                 return value["bookmarks"]
