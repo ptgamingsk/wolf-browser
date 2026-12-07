@@ -1,0 +1,14 @@
+name: WOLF REBORN - Gecko development build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  select-development-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Select a development branch
+        run: |
+          echo 'Choose wolf-stability-lab in the Run workflow branch selector.'
+          echo 'This default-branch placeholder does not build or publish anything.'
+          exit 1
