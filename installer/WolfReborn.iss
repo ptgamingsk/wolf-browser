@@ -24,6 +24,7 @@ UninstallDisplayIcon={app}\wolf.ico
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
+SetupMutex=PTGamingSK.WOLF.Setup
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes

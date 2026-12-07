@@ -9,6 +9,8 @@ internal static partial class Program
     {
         using var gate=TryAcquireUpdateLaunchGate(root);
         if(gate==null||!BrowserClosed()||!SetupClosed())return 12;
+        using var check=TryAcquireNativeCheckGate(root);if(check==null)return 12;
+        if(!BrowserClosed()||!SetupClosed())return 12;
         var journal=Path.Combine(root,"wolf-update-transaction.json");
         if(!UpdateRecoveryRequired(root))return 0;
         if((File.GetAttributes(journal)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe journal");
@@ -17,7 +19,7 @@ internal static partial class Program
             raw=await NativeBounded(file,1024,ct);
         using var doc=JsonDocument.Parse(raw);
         var e=doc.RootElement;
-        if(!ExactUpdateFields(e,"schema","channel","from","to")||
+        if(!ExactUpdateFields(e,"schema","channel","from","to","startedAt")||
             e.GetProperty("schema").GetInt32()!=1||Field(e,"channel")!="native-transaction")
             throw new InvalidDataException("Unknown journal");
         var from=Field(e,"from");var to=Field(e,"to");
@@ -26,11 +28,14 @@ internal static partial class Program
         // A missing or corrupt marker requires manual recovery. Never guess.
         var installed=ReadInstalled(dest);
         if(installed!=from&&installed!=to)throw new InvalidDataException("Unexpected installed version");
-        var stage=Path.Combine(root,"UpdateLab");var back=Path.Combine(stage,"Rollback");
+        var stage=NativeStageDirectory(root,from);var back=Path.Combine(stage,"Rollback");
         foreach(var dir in new[]{root,stage,back})
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe recovery directory");
         var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var upgrade=await ReadPendingReceipt(stage,key,from,now,ct)??throw new InvalidDataException("Missing upgrade");
+        var startedAt=e.GetProperty("startedAt").GetInt64();
+        if(startedAt<0||startedAt>now+300000||now-startedAt>31536000000L)throw new InvalidDataException("Invalid transaction time");
+        // Forward installer is never executed in recovery. Verify its historical authorization.
+        var upgrade=await ReadPendingReceipt(stage,key,from,startedAt,ct)??throw new InvalidDataException("Missing upgrade");
         var rollback=await ReadPendingReceipt(back,key,"0.0.0",now,ct,"recovery")??throw new InvalidDataException("Missing rollback");
         if(upgrade.Release.Version!=to||rollback.Release.Version!=from)throw new InvalidDataException("Journal does not match signed packages");
         using var source=await OpenVerified(rollback,ct);
@@ -42,7 +47,8 @@ internal static partial class Program
         using var verified=await OpenVerified(new PendingNativeUpdate(filePath,rollback.Release),ct);
         await ApplyPackage(filePath,rollback.Release,dest,ct);
         await CheckHealth(dest,work,ct);
-        // No success notice for a rollback. A flag left after a crash is conservative.
+        // No success notice for a rollback, including a crash between notice and commit.
+        var notice=Path.Combine(root,"wolf-update-notice.txt");if(File.Exists(notice))File.Delete(notice);
         File.Delete(journal);
         Console.WriteLine("Interrupted update restored to "+from);return 21;
     }
@@ -53,15 +59,37 @@ internal static partial class Program
         // Download/check activation does not authorize unattended installation.
         if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return 0;
         var dest=Path.Combine(local,"Programs","PTGamingSK","WOLF Reborn Lab");
-        var controllerDir=Path.Combine(root,"UpdateController");
-        if(!string.Equals(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar),
-            controllerDir,StringComparison.OrdinalIgnoreCase))return 2;
-        foreach(var dir in new[]{root,dest,controllerDir})
+        var workers=Path.Combine(root,"UpdateWorkers");
+        var instance=Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
+        if(!string.Equals(Path.GetDirectoryName(instance),workers,StringComparison.OrdinalIgnoreCase)||
+            !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(instance),@"^worker-[a-f0-9]{32}$"))return 2;
+        foreach(var dir in new[]{root,dest,workers,instance})
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return 2;
         var work=Path.Combine(root,"UpdateLab","run-"+Guid.NewGuid().ToString("N"));
         using var key=RSA.Create();key.ImportFromPem(NativeUpdatePublicKeyPem);
-        using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(15));
-        return command=="--recover"?await RecoverTransaction(root,dest,work,key,ct.Token):
-            await ExecutePlan(root,dest,work,key,false,ct.Token);
+        using var ct=new CancellationTokenSource(TimeSpan.FromHours(13));
+        var from=ReadInstalled(dest);
+        if(command=="--recover"){
+            // Recovery may change the version; retain the signed receipts until recovery finishes.
+            return await RecoverTransaction(root,dest,work,key,ct.Token);
+        }
+        var stage=NativeStageDirectory(root,from);
+        var pending=await ReadPendingReceipt(stage,key,from,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+        if(pending==null||NativeUpdatePreviouslyFailed(root,pending.Release.Version))return 0;
+        var result=await ExecutePlan(root,dest,work,key,false,ct.Token);
+        if(result==0||result==20){
+            using var launch=TryAcquireUpdateLaunchGate(root);
+            using var check=TryAcquireNativeCheckGate(root);
+            if(launch!=null&&check!=null&&!UpdateRecoveryRequired(root)){
+                if(result==20){
+                    var failed=Path.Combine(root,"wolf-update-failed-version.txt");
+                    if(!File.Exists(failed))WriteDurableFlag(failed,System.Text.Encoding.UTF8.GetBytes(pending.Release.Version));
+                    else if((File.GetAttributes(failed)&FileAttributes.ReparsePoint)==0)
+                        File.WriteAllText(failed,pending.Release.Version);
+                }
+                ClearNativeStage(root,stage);
+            }
+        }
+        return result;
     }
 }

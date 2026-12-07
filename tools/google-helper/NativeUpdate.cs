@@ -11,9 +11,9 @@ internal static partial class Program
     // Owner-provided public verification key. Private key stays offline.
     // Never trust a key downloaded alongside a manifest.
     // Automatic checking and verified staging are enabled by default.
-    // Silent execution is an independent gate until the packaged controller is validated.
+    // Unattended installation is enabled in this candidate; signatures and interlocks remain mandatory.
     static readonly bool NativeUpdateActivationApproved=true;
-    static readonly bool NativeAutoInstallApproved=false;
+    static readonly bool NativeAutoInstallApproved=true;
     const string NativeUpdatePublicKeyPem=@"-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxANVjj5IHSaijtdoj3L6
 SAcoVKrUq+Y1P7mfGJ7D9P8r8oCSQeYes8IF6qEb39HHzouu5or4UbMmp8Un70zT
@@ -69,8 +69,16 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             var exe=Path.Combine(dir,"wolf-update-controller.exe");
             if(!File.Exists(exe)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0||
                (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return;
-            using var worker=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,
-                WorkingDirectory=dir,ArgumentList={recover?"--recover":"--apply"}});
+            // Run from a disposable single-file copy so Setup can replace
+            // the installed controller, including during rollback.
+            var workers=Path.Combine(root,"UpdateWorkers");Directory.CreateDirectory(workers);
+            if((File.GetAttributes(workers)&FileAttributes.ReparsePoint)!=0)return;
+            var instance=Path.Combine(workers,"worker-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(instance);
+            var copy=Path.Combine(instance,"wolf-update-controller.exe");
+            File.Copy(exe,copy,false);
+            using var worker=Process.Start(new ProcessStartInfo(copy){UseShellExecute=false,CreateNoWindow=true,
+                WorkingDirectory=instance,ArgumentList={recover?"--recover":"--apply"}});
         }catch{}
     }
     static bool ExactUpdateFields(JsonElement e,params string[] fields)
@@ -178,11 +186,11 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
         var current=InstalledUpdateVersion();if(current==null)return 2;
         try{
             if(UpdateRecoveryRequired(root))return 2;
-            var dir=Path.Combine(root,"UpdateLab");Directory.CreateDirectory(dir);
-            if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return 2;
-            var lockPath=Path.Combine(dir,"check.lock");
-            if(File.Exists(lockPath)&&(File.GetAttributes(lockPath)&FileAttributes.ReparsePoint)!=0)return 2;
-            using var gate=new FileStream(lockPath,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+            using var gate=TryAcquireNativeCheckGate(root);if(gate==null)return 0;
+            if(UpdateRecoveryRequired(root))return 2;
+            if(NativeControllerRunning())return 0;
+            CleanNativeWorkerCopies(root);
+            var dir=NativeStageDirectory(root,current);
             using var key=RSA.Create();key.ImportFromPem(NativeUpdatePublicKeyPem);
             using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(10));
             using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(30)};
@@ -198,16 +206,21 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             // The updater never hands off a package until it has verified both
             // an upgrade and the owner-authorized recovery for this version.
             if(File.Exists(PendingReceipt(dir))){
-                await ReadPendingReceipt(dir,key,current,now,ct.Token);
-                await EnsureNativeRollback(dir,key,current,now,Manifest,Stage,ct.Token);
-                if(UpdateRecoveryRequired(root))return 2;
-                StartExternalUpdateController(root,false);
-                return 0;
+                try {
+                    var existing=await ReadPendingReceipt(dir,key,current,now,ct.Token);
+                    if(existing==null)throw new InvalidDataException("Missing receipt");
+                    if(NativeUpdatePreviouslyFailed(root,existing.Release.Version))return 0;
+                    await EnsureNativeRollback(dir,key,current,now,Manifest,Stage,ct.Token);
+                    if(UpdateRecoveryRequired(root))return 2;
+                    StartExternalUpdateController(root,false);
+                    return 0;
+                }catch(InvalidDataException){if(!ClearNativeStage(root,dir))return 2;}
+                catch(CryptographicException){if(!ClearNativeStage(root,dir))return 2;}
             }
-            if(Directory.EnumerateFiles(dir,"*.pending").Any())return 2;
+            if(Directory.EnumerateFiles(dir,"*.pending").Any()&&!ClearNativeStage(root,dir))return 2;
             var bytes=await Manifest(NativeManifestUrl,ct.Token);
             var release=VerifyNativeManifest(bytes,key,current,now);
-            if(release==null)return 0;
+            if(release==null||NativeUpdatePreviouslyFailed(root,release.Version))return 0;
             await EnsureNativeRollback(dir,key,current,now,Manifest,Stage,ct.Token);
             var staged=await Stage(release,dir,ct.Token);
             try{WritePendingReceipt(dir,staged,bytes);}catch{File.Delete(staged);throw;}
@@ -297,7 +310,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.1");
             if(!ConsumeUpdateNotice(root,"0.3.1")||ConsumeUpdateNotice(root,"0.3.1"))return false;
             File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.0");
-            if(ConsumeUpdateNotice(root,"0.3.1")||!NativeUpdateEnabled(root)||NativeAutoInstallApproved)return false;
+            if(ConsumeUpdateNotice(root,"0.3.1")||!NativeUpdateEnabled(root)||!NativeAutoInstallApproved)return false;
             var marker=Path.Combine(root,"wolf-update-enabled.txt");
             File.WriteAllText(marker,"0");if(NativeUpdateEnabled(root))return false;
             File.WriteAllText(marker,"1");if(!NativeUpdateEnabled(root))return false;

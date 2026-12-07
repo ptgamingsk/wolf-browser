@@ -49,7 +49,7 @@ internal static partial class Program
         if(!BrowserClosed()||!SetupClosed())throw new IOException("Browser or installer still active");
         using var locked=await OpenVerified(new PendingNativeUpdate(path,release),ct);
         var start=new ProcessStartInfo(path){UseShellExecute=false,CreateNoWindow=true};
-        foreach(var arg in new[]{"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LANG=slovak","/DIR="+dest,"/TASKS="})
+        foreach(var arg in new[]{"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/WOLFAUTO=1","/LANG=slovak","/DIR="+dest,"/TASKS="})
             start.ArgumentList.Add(arg);
         await RunChecked(start,TimeSpan.FromMinutes(3),ct);
         if(ReadInstalled(dest)!=release.Version)throw new InvalidDataException("Installed version mismatch");
@@ -67,13 +67,16 @@ internal static partial class Program
     static async Task<int> ExecutePlan(string root,string dest,string work,RSA key,bool injectFailure,CancellationToken ct,bool interruptAfterSetup=false)
     {
         using(var wait=CancellationTokenSource.CreateLinkedTokenSource(ct)){
-            wait.CancelAfter(TimeSpan.FromMinutes(2));
+            wait.CancelAfter(TimeSpan.FromHours(12));
             while(!BrowserClosed())await Task.Delay(500,wait.Token);
         }
         using var gate=TryAcquireUpdateLaunchGate(root);
         if(gate==null||!BrowserClosed()||!SetupClosed())return 12;
+        using var check=TryAcquireNativeCheckGate(root);if(check==null)return 12;
+        if(!BrowserClosed()||!SetupClosed())return 12;
         var current=ReadInstalled(dest);
-        using var plan=await PreparePlan(root,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct);
+        var startedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var plan=await PreparePlan(root,key,current,startedAt,ct);
         var notice=Path.Combine(root,"wolf-update-notice.txt");
         var journal=Path.Combine(root,"wolf-update-transaction.json");
         if(File.Exists(notice))throw new IOException("Unconsumed notice");
@@ -82,7 +85,7 @@ internal static partial class Program
         await plan.CopyPackage(false,upgrade,ct);await plan.CopyPackage(true,rollback,ct);
         using var upLock=await OpenVerified(new PendingNativeUpdate(upgrade,plan.Upgrade),ct);
         using var backLock=await OpenVerified(new PendingNativeUpdate(rollback,plan.Rollback),ct);
-        WriteDurableFlag(journal,JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="native-transaction",from=current,to=plan.Upgrade.Version}));
+        WriteDurableFlag(journal,JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="native-transaction",from=current,to=plan.Upgrade.Version,startedAt}));
         Console.WriteLine("Installing "+plan.Upgrade.Version);
         // Failed setup itself requires manual recovery until installer subprocess
         // coordination is proven. Only a completed setup with a health failure rolls back.
@@ -99,8 +102,8 @@ internal static partial class Program
             await CheckHealth(dest,work,ct);
             File.Delete(journal);return 20;
         }
-        File.Delete(journal);
         WriteDurableFlag(notice,Encoding.UTF8.GetBytes(plan.Upgrade.Version));
+        File.Delete(journal);
         Console.WriteLine("Verified update complete");return 0;
     }
     static async Task<int> RunCiApplyTest()
@@ -110,8 +113,8 @@ internal static partial class Program
         var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
         var dest=Path.Combine(temp,"wolf-upgrade-fixture");
         if(ReadInstalled(dest)!="0.3.1")throw new InvalidDataException("Wrong initial fixture");
-        var stage=Path.Combine(root,"UpdateLab");var back=Path.Combine(stage,"Rollback");
-        if(Directory.Exists(stage))throw new IOException("Unexpected staging directory");
+        var stage=NativeStageDirectory(root,"0.3.1");var back=Path.Combine(stage,"Rollback");
+        if(File.Exists(PendingReceipt(stage)))throw new IOException("Unexpected staging receipt");
         Directory.CreateDirectory(back);
         using var key=RSA.Create(3072);
         using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(18));

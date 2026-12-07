@@ -27,6 +27,81 @@ internal static partial class Program
             catch(DirectoryNotFoundException){return false;}
         }catch{return true;}
     }
+    static FileStream? TryAcquireNativeCheckGate(string root)
+    {
+        try {
+            if(!Directory.Exists(root)||(File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)return null;
+            var path=Path.Combine(root,"wolf-update-check.lock");
+            if(File.Exists(path)&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return null;
+            return new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        }catch{return null;}
+    }
+    static string NativeStageDirectory(string root,string current)
+    {
+        if(!ValidUpdateVersion(current))throw new InvalidDataException("Invalid staging version");
+        var parent=Path.Combine(root,"UpdateLab");Directory.CreateDirectory(parent);
+        if((File.GetAttributes(parent)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unsafe staging root");
+        var dir=Path.Combine(parent,"from-"+current);Directory.CreateDirectory(dir);
+        if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unsafe staging directory");
+        return dir;
+    }
+    static bool NativeControllerRunning()
+    {
+        try {
+            var processes=System.Diagnostics.Process.GetProcessesByName("wolf-update-controller");
+            try{return processes.Any(p=>!p.HasExited);}finally{foreach(var p in processes)p.Dispose();}
+        }catch{return true;}
+    }
+    static bool NativeUpdatePreviouslyFailed(string root,string version)
+    {
+        var path=Path.Combine(root,"wolf-update-failed-version.txt");
+        try {
+            if(!File.Exists(path))return false;
+            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0||new FileInfo(path).Length>32)return true;
+            var v=File.ReadAllText(path).Trim();
+            return !ValidUpdateVersion(v)||Version.Parse(version)<=Version.Parse(v);
+        }catch{return true;}
+    }
+    // Call only under the check gate, after all verified file handles are released.
+    // Only delete our receipt and exact generated filenames, never arbitrary content.
+    static bool ClearNativeStage(string root,string dir)
+    {
+        try {
+            if(UpdateRecoveryRequired(root))return false;
+            var parent=Path.Combine(root,"UpdateLab");
+            if(!string.Equals(Path.GetDirectoryName(dir),parent,StringComparison.OrdinalIgnoreCase)||
+               !Path.GetFileName(dir).StartsWith("from-",StringComparison.Ordinal)||
+               !ValidUpdateVersion(Path.GetFileName(dir).Substring(5)))return false;
+            foreach(var d in new[]{root,parent,dir,Path.Combine(dir,"Rollback")}){
+                if(!Directory.Exists(d))continue;
+                if((File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0)return false;
+                if(d!=dir&&d!=Path.Combine(dir,"Rollback"))continue;
+                foreach(var f in Directory.EnumerateFiles(d)){
+                    var name=Path.GetFileName(f);
+                    if(name!="pending.json"&&!Regex.IsMatch(name,@"^wolf-\d+\.\d+\.\d+-[a-f0-9]{32}\.pending$")&&
+                        !Regex.IsMatch(name,@"^pending\.json\.[a-f0-9]{32}\.tmp$"))continue;
+                    if((File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0)return false;
+                    File.Delete(f);
+                }
+            }
+            return true;
+        }catch{return false;}
+    }
+    static void CleanNativeWorkerCopies(string root)
+    {
+        try {
+            var dir=Path.Combine(root,"UpdateWorkers");
+            if(!Directory.Exists(dir)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0||NativeControllerRunning())return;
+            foreach(var worker in Directory.EnumerateDirectories(dir)){
+                if(!Regex.IsMatch(Path.GetFileName(worker),@"^worker-[a-f0-9]{32}$")||(File.GetAttributes(worker)&FileAttributes.ReparsePoint)!=0)continue;
+                try {
+                    var exe=Path.Combine(worker,"wolf-update-controller.exe");
+                    if(File.Exists(exe)&&(File.GetAttributes(exe)&FileAttributes.ReparsePoint)==0)File.Delete(exe);
+                    Directory.Delete(worker,false);
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+        }catch{}
+    }
     sealed record PendingNativeUpdate(string Path, NativeRelease Release);
     static string PendingReceipt(string dir)=>Path.Combine(dir,"pending.json");
     // Receipt is only a locator. The release signature and the staged file are reverified
@@ -81,6 +156,14 @@ internal static partial class Program
             if(blocked!=null)return false;
         }
         using(var next=TryAcquireUpdateLaunchGate(root)){if(next==null)return false;}
+        using(var check=TryAcquireNativeCheckGate(root)){
+            if(check==null)return false;
+            using var blocked=TryAcquireNativeCheckGate(root);if(blocked!=null)return false;
+        }
+        var a=NativeStageDirectory(root,"0.4.4");var b=NativeStageDirectory(root,"0.4.5");
+        if(a==b||!Directory.Exists(a)||!Directory.Exists(b))return false;
+        var marker=Path.Combine(a,"unrelated.txt");File.WriteAllText(marker,"preserve");
+        if(!ClearNativeStage(root,a)||!File.Exists(marker))return false;
         if(UpdateRecoveryRequired(root))return false;
         var journal=Path.Combine(root,"wolf-update-transaction.json");
         File.WriteAllText(journal,"interrupted");

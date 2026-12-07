@@ -39,7 +39,7 @@ internal static partial class Program
     {
         if(!ValidUpdateVersion(current)||current=="0.0.0")throw new InvalidDataException("Invalid installed version");
         if(UpdateRecoveryRequired(root))throw new InvalidDataException("Unresolved transaction; recovery required");
-        var stage=Path.Combine(root,"UpdateLab");var backup=Path.Combine(stage,"Rollback");
+        var stage=NativeStageDirectory(root,current);var backup=Path.Combine(stage,"Rollback");
         foreach(var dir in new[]{root,stage,backup})
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe package directory");
         var upgrade=await ReadPendingReceipt(stage,key,current,now,ct)??throw new InvalidDataException("No signed upgrade");
@@ -54,7 +54,7 @@ internal static partial class Program
     static async Task<bool> PlanSelfTest()
     {
         var root=Path.Combine(Path.GetTempPath(),"wolf-controller-"+Guid.NewGuid().ToString("N"));
-        var stage=Path.Combine(root,"UpdateLab");var backup=Path.Combine(stage,"Rollback");
+        var stage=NativeStageDirectory(root,"0.3.1");var backup=Path.Combine(stage,"Rollback");
         Directory.CreateDirectory(backup);
         try {
             using var rsa=RSA.Create(3072);
