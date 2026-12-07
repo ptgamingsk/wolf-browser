@@ -215,6 +215,33 @@ function initWolfProfileMenu() {
       if(googleBusy || !googleIdentity) disconnect.setAttribute("disabled","true");
       popup.append(disconnect);
     }
+    // Keep legacy sync available in Settings; WOLF profiles take its place in
+    // the main menu. The menu may be lazily instantiated, so delegate events.
+    function appMenuShowing() {
+      const item=document.getElementById("appMenu-wolf-profiles");
+      if(item) {
+        item.hidden=false;
+        item.setAttribute("label",tr("WOLF profily","WOLF profily","WOLF profiles"));
+      }
+      const support=document.getElementById("appMenu-wolf-support");
+      if(support) support.setAttribute("label",tr("WOLF Browser – podpora","WOLF Browser – podpora","WOLF Browser – project and support"));
+    }
+    document.addEventListener("popupshowing",appMenuShowing,true);
+    document.addEventListener("ViewShowing",appMenuShowing,true);
+    document.addEventListener("command",ev=>{
+      if(!ev.isTrusted)return;
+      if(ev.target?.id==="appMenu-wolf-profiles") {
+        try {
+          const helper=Services.dirsvc.get("XREExeF",Ci.nsIFile).parent;
+          helper.append("wolf-google");helper.append("wolf-google.exe");
+          const proc=Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+          proc.init(helper);proc.runwAsync(["picker"],1);
+        } catch (_) { Services.prompt.alert(window,"WOLF Browser",tr("Výber profilov sa nepodarilo otvoriť.","Výběr profilů se nepodařilo otevřít.","Could not open profile picker.")); }
+      } else if(ev.target?.id==="appMenu-wolf-support") {
+        openTrustedLinkIn("https://github.com/ptgamingsk/wolf-browser/issues","tab");
+      }
+    },true);
+    appMenuShowing();
     const title = nameFor(current.leafName);
     button.setAttribute("label",title);
     button.setAttribute("tooltiptext",tr("WOLF profily: ","WOLF profily: ","WOLF profiles: ")+title);

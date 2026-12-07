@@ -40,6 +40,11 @@ CSS = '''
 :root[wolf-profiles-active="true"] #nav-bar #fxa-toolbar-menu-button {
   display: none !important;
 }
+:root[wolf-profiles-active="true"] :is(#appMenu-fxa-status2, #appMenu-fxa-signed-out-row,
+  #appMenu-nova-fxa-label, #appMenu-fxa-sign-in-promo, #appMenu-create-profile-button,
+  #appMenu-profiles-button, #PanelUI-history-sync-promo, #PanelUI-bookmarks-sync-promo) {
+  display: none !important;
+}
 #PanelUI-button > #wolf-profile-menu:not([hidden]) { display: flex !important; visibility: visible !important; }
 #wolf-profile-menu .toolbarbutton-text {
   display: flex !important;

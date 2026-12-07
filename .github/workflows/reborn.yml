@@ -140,6 +140,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_profiles.py C:\wolf-gecko tools/wolf-profiles.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/apply_identity.py C:\wolf-gecko
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_wolf_style.py C:\wolf-gecko branding/wolf.ico
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_home.py C:\wolf-gecko tools/wolf-home.js
@@ -167,6 +169,42 @@ jobs:
             C:\wolf-mozbuild\toolchains
             C:\wolf-mozbuild\package-frontend
           key: mozilla-downloads-v1-${ runner.os }-${ runner.arch }-${ env.GECKO_REVISION }-${ hashFiles('mozconfig') }
+      - name: Brand native Windows executable resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Build the resource editor from a pinned, reviewed upstream revision.
+          $editor = Join-Path $env:RUNNER_TEMP 'wolf-rcedit'
+          git init $editor
+          if ($LASTEXITCODE) { throw 'Resource editor init failed' }
+          git -C $editor remote add origin https://github.com/electron/rcedit.git
+          if ($LASTEXITCODE) { throw 'Resource editor remote failed' }
+          git -C $editor fetch --depth=1 origin 28a13190599ed35f472fbaea1179116a29ff8f10
+          if ($LASTEXITCODE) { throw 'Resource editor fetch failed' }
+          git -C $editor checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Resource editor checkout failed' }
+          if ((git -C $editor rev-parse HEAD) -ne '28a13190599ed35f472fbaea1179116a29ff8f10') { throw 'Resource editor revision mismatch' }
+          cmake -S $editor -B "$editor\build" -A x64
+          if ($LASTEXITCODE) { throw 'Resource editor configure failed' }
+          cmake --build "$editor\build" --config Release
+          if ($LASTEXITCODE) { throw 'Resource editor build failed' }
+          $tool = Join-Path $editor 'build\Release\rcedit.exe'
+          $dist = 'C:\wolf-gecko\obj-wolf\dist\firefox'
+          $exe = Join-Path $dist 'firefox.exe'
+          $ico = (Resolve-Path branding/wolf.ico).Path
+          if (!(Test-Path $tool) -or !(Test-Path $exe)) { throw 'Resource editor or browser missing' }
+          # Only icon and descriptive strings; retain original file version and
+          # Gecko metadata/copyright. Resource edits do not preserve signatures.
+          & $tool $exe --set-icon $ico --set-version-string FileDescription 'WOLF Browser' --set-version-string ProductName 'WOLF Browser'
+          if ($LASTEXITCODE) { throw 'Windows identity resource editing failed' }
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.FileDescription -ne 'WOLF Browser' -or $info.ProductName -ne 'WOLF Browser') { throw 'Native identity verification failed' }
+          # Gecko can also load a separate chrome window icon.
+          foreach ($relative in @('browser\chrome\icons\default\default.ico','chrome\icons\default\default.ico')) {
+            $target = Join-Path $dist $relative
+            if (Test-Path $target) { Copy-Item $ico $target -Force }
+          }
+          Write-Host 'Native resource names verified; icon and taskbar presentation still require a real Windows desktop test.'
       - name: Check native executable and launch headless
         shell: pwsh
         run: |
@@ -238,6 +276,7 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "Setup failed: $language $($p.ExitCode)" }
             $exe = Join-Path $dest 'firefox.exe'
             if (!(Test-Path $exe)) { throw 'Installed executable missing' }
+            if ((Get-Item $exe).VersionInfo.FileDescription -ne 'WOLF Browser' -or (Get-Item $exe).VersionInfo.ProductName -ne 'WOLF Browser') { throw 'Installed executable identity incorrect' }
             $linkPath = Join-Path $programs 'WOLF Browser.lnk'
             if (!(Test-Path $linkPath)) { throw 'Main WOLF shortcut missing' }
             $link = $shell.CreateShortcut($linkPath)

@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser"
-#define AppVersion "0.2.6"
+#define AppVersion "0.2.7"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.2.6.0
+VersionInfoVersion=0.2.7.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -77,6 +77,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Root, Ini: String;
   I: Integer;
+  FindRec: TFindRec;
 begin
   if CurStep <> ssPostInstall then Exit;
   Root := ExpandConstant('{localappdata}\PTGamingSK\WOLF Reborn Lab\');
@@ -86,6 +87,22 @@ begin
     if FileExists(Ini) then begin
       if not SetIniString('Compatibility', 'InvalidateCaches', '1', Ini) then
         Log('Could not mark profile startup caches for refresh: ' + Ini);
+    end;
+  end;
+  { Existing custom profiles must also refresh startup chrome after updates. }
+  if FindFirst(Root + 'Profile-WOLF-*', FindRec) then begin
+    try
+      repeat
+        if ((FindRec.Attributes and $10) <> 0) and ((FindRec.Attributes and $400) = 0) then begin
+          Ini := Root + FindRec.Name + '\compatibility.ini';
+          if FileExists(Ini) then begin
+            if not SetIniString('Compatibility', 'InvalidateCaches', '1', Ini) then
+              Log('Could not mark custom profile startup caches for refresh: ' + Ini);
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
     end;
   end;
 end;
