@@ -24,9 +24,14 @@ def read_packet(stream):
 
 def check(exe, profile, expected_profile=None, locale=None, expected_locale=None):
     profile.mkdir(parents=True, exist_ok=True)
+    # Each sequential test gets a fresh loopback port to avoid connecting to a
+    # previous browser that is still shutting down.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
     # This isolated CI profile is never packaged or distributed.
     (profile / "user.js").write_text(
-        'user_pref("marionette.port", 2828);\n'
+        f'user_pref("marionette.port", {port});\n'
         'user_pref("browser.shell.checkDefaultBrowser", false);\n'
         'user_pref("browser.aboutwelcome.enabled", false);\n'
         'user_pref("browser.startup.homepage_override.mstone", "ignore");\n'
@@ -39,24 +44,31 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
     env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
     p = subprocess.Popen([str(exe), "-headless", "-new-instance", "-profile", str(profile),
                           "--marionette", "about:blank"], env=env)
-    sock = None
+    sock = stream = None
     try:
         until = time.monotonic() + 90
         while time.monotonic() < until:
             if p.poll() is not None:
-                raise RuntimeError("Browser exited before UI test")
+                raise RuntimeError(f"Browser exited before UI test: {p.returncode}")
             try:
-                sock = socket.create_connection(("127.0.0.1", 2828), timeout=3)
-                break
-            except OSError:
+                sock = socket.create_connection(("127.0.0.1", port), timeout=3)
+                stream = sock.makefile("rb")
+                hello = read_packet(stream)
+            except (OSError, RuntimeError) as error:
+                if stream is not None:
+                    stream.close()
+                if sock is not None:
+                    sock.close()
+                sock = stream = None
+                print(f"Waiting for Marionette handshake on {port}: {error}", flush=True)
                 time.sleep(1)
-        if sock is None:
-            raise RuntimeError("Local Marionette not available")
+                continue
+            if hello.get("marionetteProtocol") != 3:
+                raise RuntimeError("Unexpected protocol: " + str(hello))
+            break
+        if sock is None or stream is None:
+            raise RuntimeError(f"Local Marionette handshake unavailable on {port}")
         sock.settimeout(45)
-        stream = sock.makefile("rb")
-        hello = read_packet(stream)
-        if hello.get("marionetteProtocol") != 3:
-            raise RuntimeError("Unexpected protocol: " + str(hello))
         ident = 0
         def call(name, args):
             nonlocal ident
@@ -180,9 +192,14 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                     raise RuntimeError(f"WOLF profile selector not visible or incorrect: {v}")
                 time.sleep(0.5)
             call("Marionette:SetContext", {"value": "content"})
-        call("WebDriver:DeleteSession", {})
+        call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
+        p.wait(timeout=45)
+        if p.returncode != 0:
+            raise RuntimeError(f"Browser did not exit cleanly: {p.returncode}")
     finally:
-        if sock:
+        if stream is not None:
+            stream.close()
+        if sock is not None:
             sock.close()
         if p.poll() is None:
             p.terminate()
@@ -190,7 +207,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                 p.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 p.kill()
-                p.wait()
+                p.wait(timeout=20)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
