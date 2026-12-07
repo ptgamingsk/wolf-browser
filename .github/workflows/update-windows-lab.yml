@@ -2,7 +2,7 @@ name: WOLF Update - Windows installer integration lab
 on:
   push:
     branches: [wolf-update-lab]
-    paths: ['tools/google-helper/**', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', 'update-lab/controller-ci.ps1', 'update-lab/sign-controller-fixture.mjs', '.github/workflows/update-windows-lab.yml']
+    paths: ['tools/google-helper/**', 'tools/update-controller/**', 'update-lab/sign-native.mjs', 'update-lab/sign-candidate.ps1', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', 'update-lab/controller-ci.ps1', 'update-lab/sign-controller-fixture.mjs', '.github/workflows/update-windows-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,3 +36,29 @@ jobs:
       - name: Native helper, signed staging and real installation test
         shell: pwsh
         run: ./update-lab/test-windows.ps1
+
+      - name: Standalone controller validation (no installation)
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          dotnet publish tools/update-controller/WolfUpdateController.csproj -c Release -r win-x64 --self-contained true -o "$env:RUNNER_TEMP\wolf-controller"
+          if ($LASTEXITCODE) { throw 'Controller build failed' }
+          $p = Start-Process "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" -ArgumentList '--self-test' -PassThru -NoNewWindow
+          if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Controller test timed out' }
+          if ($p.ExitCode -ne 0) { throw 'Controller plan validation failed' }
+      - name: Prepare offline signing candidate
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          New-Item -ItemType Directory -Force candidate | Out-Null
+          Copy-Item installer-output/WOLF-Browser-Setup-x64.exe candidate/
+          Copy-Item update-lab/sign-native.mjs,update-lab/sign-candidate.ps1 candidate/
+          (Get-FileHash candidate/WOLF-Browser-Setup-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content candidate/sha256.txt -Encoding ascii -NoNewline
+          "Test-only candidate 0.3.1. Activation disabled. Commit $env:GITHUB_SHA. Not a public release." | Set-Content candidate/README.txt -Encoding utf8
+      - name: Upload tested unsigned candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-Update-0.3.1-offline-signing-candidate
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
