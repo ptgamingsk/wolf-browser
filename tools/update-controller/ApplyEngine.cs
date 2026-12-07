@@ -64,7 +64,7 @@ internal static partial class Program
         if(!File.Exists(shot)||new FileInfo(shot).Length==0)throw new IOException("Health check failed");
     }
     // Only the disposable CI harness can call this execution candidate.
-    static async Task<int> ExecutePlan(string root,string dest,string work,RSA key,bool injectFailure,CancellationToken ct)
+    static async Task<int> ExecutePlan(string root,string dest,string work,RSA key,bool injectFailure,CancellationToken ct,bool interruptAfterSetup=false)
     {
         using(var wait=CancellationTokenSource.CreateLinkedTokenSource(ct)){
             wait.CancelAfter(TimeSpan.FromMinutes(2));
@@ -82,11 +82,12 @@ internal static partial class Program
         await plan.CopyPackage(false,upgrade,ct);await plan.CopyPackage(true,rollback,ct);
         using var upLock=await OpenVerified(new PendingNativeUpdate(upgrade,plan.Upgrade),ct);
         using var backLock=await OpenVerified(new PendingNativeUpdate(rollback,plan.Rollback),ct);
-        WriteDurableFlag(journal,JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="controller-ci",from=current,to=plan.Upgrade.Version}));
+        WriteDurableFlag(journal,JsonSerializer.SerializeToUtf8Bytes(new{schema=1,channel="native-transaction",from=current,to=plan.Upgrade.Version}));
         Console.WriteLine("Installing "+plan.Upgrade.Version);
         // Failed setup itself requires manual recovery until installer subprocess
         // coordination is proven. Only a completed setup with a health failure rolls back.
         await ApplyPackage(upgrade,plan.Upgrade,dest,ct);
+        if(interruptAfterSetup)return 22; // CI fixture only; keep the journal.
         try {
             if(injectFailure)throw new InvalidDataException("Injected CI health failure");
             await CheckHealth(dest,work,ct);
@@ -132,6 +133,12 @@ internal static partial class Program
         var original=SHA256.HashData(File.ReadAllBytes(prefs));
         if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-fail"),key,true,ct.Token)!=20||
             ReadInstalled(dest)!="0.3.1"||UpdateRecoveryRequired(root)||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
+        if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
+        // Simulate process interruption after Setup, before health and commit.
+        if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-interrupt"),key,false,ct.Token,true)!=22||
+            !UpdateRecoveryRequired(root)||ReadInstalled(dest)!="0.3.2")return 1;
+        if(await RecoverTransaction(root,dest,Path.Combine(temp,"wolf-native-recover"),key,ct.Token)!=21||
+            UpdateRecoveryRequired(root)||ReadInstalled(dest)!="0.3.1"||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
         if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-ok"),key,false,ct.Token)!=0||ReadInstalled(dest)!="0.3.2"||UpdateRecoveryRequired(root))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;

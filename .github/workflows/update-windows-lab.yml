@@ -46,9 +46,13 @@ jobs:
           $p = Start-Process "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" -ArgumentList '--self-test' -PassThru -NoNewWindow
           if (!$p.WaitForExit(90000)) { Stop-Process -Id $p.Id -Force; throw 'Controller test timed out' }
           if ($p.ExitCode -ne 0) { throw 'Controller plan validation failed' }
+          foreach ($command in @('--apply','--recover')) {
+            & "$env:RUNNER_TEMP\wolf-controller\wolf-update-controller.exe" $command
+            if ($LASTEXITCODE -ne 0) { throw "Disabled controller rejected gate check: $command" }
+          }
       - name: Native controller real upgrade and rollback (CI only)
         shell: pwsh
-        timeout-minutes: 25
+        timeout-minutes: 30
         run: |
           $packages = Join-Path $env:RUNNER_TEMP 'wolf-controller-packages'
           New-Item -ItemType Directory -Force $packages | Out-Null

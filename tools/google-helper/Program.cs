@@ -130,7 +130,7 @@ internal static partial class Program
                 using(var entryGate=TryAcquireUpdateLaunchGate(root))
                 {
                     if(entryGate==null)return 12;
-                    if(UpdateRecoveryRequired(root))return 13;
+                    if(UpdateRecoveryRequired(root)){StartExternalUpdateController(root,true);return 13;}
                 }
                 // LaunchBrowser rechecks under its own gate after profile selection.
                 return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);

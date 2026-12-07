@@ -92,6 +92,7 @@ internal static partial class Program
         try {
             if(args.Length==1&&args[0]=="--self-test")return await PlanSelfTest()?0:1;
             if(args.Length==1&&args[0]=="--ci-apply-test")return await RunCiApplyTest();
+            if(args.Length==1&&(args[0]=="--apply"||args[0]=="--recover"))return await RunGatedController(args[0]);
             if(args.Length!=1||args[0]!="--inspect")return 2;
             var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var root=Path.Combine(local,"PTGamingSK","WOLF Reborn Lab");

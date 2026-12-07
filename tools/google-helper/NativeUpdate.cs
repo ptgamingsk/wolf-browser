@@ -54,6 +54,20 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
                 ArgumentList={"--native-update-check"}});
         }catch{} // Browser launch remains independent of network and updater failures.
     }
+    // The independently installed controller lives outside the replaceable browser.
+    // Do not download or execute arbitrary controller paths from release metadata.
+    static void StartExternalUpdateController(string root,bool recover)
+    {
+        if(!NativeUpdateEnabled(root))return;
+        try {
+            var dir=Path.Combine(root,"UpdateController");
+            var exe=Path.Combine(dir,"wolf-update-controller.exe");
+            if(!File.Exists(exe)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0||
+               (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return;
+            using var worker=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,
+                WorkingDirectory=dir,ArgumentList={recover?"--recover":"--apply"}});
+        }catch{}
+    }
     static bool ExactUpdateFields(JsonElement e,params string[] fields)
     {
         if(e.ValueKind!=JsonValueKind.Object)return false;
@@ -141,6 +155,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             // Durable handoff: verify existing receipt and bytes before accepting pending state.
             if(File.Exists(PendingReceipt(dir))){
                 await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+                StartExternalUpdateController(root,false);
                 return 0;
             }
             // Orphaned downloads cannot authorize an install. Leave them for reviewed cleanup.
@@ -154,7 +169,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             var staged=await StageNative(await response.Content.ReadAsStreamAsync(ct.Token),release,dir,ct.Token);
             try{WritePendingReceipt(dir,staged,bytes);}catch{File.Delete(staged);throw;}
             await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
-            // Installation controller is not yet activated. Receipt is ready for its verification.
+            StartExternalUpdateController(root,false); // Still hard-disabled until release review.
             return 0;
         }catch{return 2;}
     }
