@@ -8,11 +8,10 @@ MARKER = 'id="wolf-brand-badge"'
 ANCHOR = '    <toolbaritem id="PanelUI-button"'
 JAR_ANCHOR = '        content/browser/blanktab.html'
 RESOURCE = '        content/browser/wolf-brand.ico                (content/wolf-brand.ico)\n'
-BADGE = '''    <hbox id="wolf-brand-badge" align="center" skipintoolbarset="true"
-          removable="false" tooltiptext="WOLF Browser — PTGamingSK">
-      <image id="wolf-brand-icon" src="chrome://browser/content/wolf-brand.ico"/>
-      <label id="wolf-brand-text" value="WOLF"/>
-    </hbox>
+BADGE = '''    <toolbarbutton id="wolf-brand-badge" class="toolbarbutton-1"
+          label="WOLF" image="chrome://browser/content/wolf-brand.ico"
+          skipintoolbarset="true" removable="false" overflows="false"
+          tooltiptext="WOLF Browser — Home"/>
 
 '''
 CSS = '''
@@ -46,13 +45,15 @@ CSS = '''
   gap: 5px;
   padding-inline: 8px;
   align-self: center;
-  pointer-events: none;
+  cursor: pointer;
 }
-#wolf-brand-icon {
+#wolf-brand-badge .toolbarbutton-icon {
   width: 20px;
   height: 20px;
 }
-#wolf-brand-text {
+#wolf-brand-badge .toolbarbutton-text {
+  display: -moz-box !important;
+  visibility: visible !important;
   font-weight: 700;
   letter-spacing: 1px;
   margin: 0;
@@ -62,8 +63,8 @@ CSS = '''
   display: none;
 }
 @media (max-width: 760px) {
-  #wolf-brand-text {
-    display: none;
+  #wolf-brand-badge .toolbarbutton-text {
+    display: none !important;
   }
 }
 @media (max-width: 540px) {

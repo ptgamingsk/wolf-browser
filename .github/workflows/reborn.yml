@@ -21,7 +21,11 @@ jobs:
       - name: Test WOLF source patch
         run: python -m unittest discover -s tools -p "test_*.py" -v
       - name: Check profile menu JavaScript syntax
-        run: node --check tools/wolf-profiles.js
+        run: |
+          node --check tools/wolf-profiles.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --check tools/wolf-home.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Check disk and clone pinned upstream
         shell: pwsh
         run: |
@@ -63,6 +67,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_wolf_style.py C:\wolf-gecko branding/wolf.ico
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/apply_home.py C:\wolf-gecko tools/wolf-home.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native Gecko frontend
         shell: pwsh
         run: |
@@ -87,6 +93,15 @@ jobs:
           $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Headless smoke test timed out' }
           if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Headless smoke test failed' }
+          $home = Join-Path $dist 'wolf-home'
+          New-Item -ItemType Directory -Force $home | Out-Null
+          Copy-Item homepage/* $home
+          Copy-Item branding/wolf.ico $home
+          $page = ([System.Uri](Join-Path $home 'index.html')).AbsoluteUri
+          $homeShot = Join-Path $env:RUNNER_TEMP 'wolf-home.png'
+          $p = Start-Process $exe -ArgumentList @('-headless','-new-instance','-profile',('"' + $profile + '"'),'-screenshot',('"' + $homeShot + '"'),$page) -PassThru
+          if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Homepage test timed out' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path $homeShot)) { throw 'Homepage smoke test failed' }
           Copy-Item tools/launch-test.cmd $dist
           Copy-Item README.md $dist\WOLF-README.md
       - name: Upload experimental browser only after smoke test
@@ -122,6 +137,9 @@ jobs:
             $exe = Join-Path $dest 'firefox.exe'
             if (!(Test-Path $exe)) { throw 'Installed executable missing' }
             if (!(Test-Path (Join-Path $dest 'wolf.ico'))) { throw 'WOLF icon missing' }
+            foreach ($asset in @('index.html','style.css','wolf.ico')) {
+              if (!(Test-Path (Join-Path $dest "wolf-home\$asset"))) { throw "Homepage asset missing: $asset" }
+            }
             $profile = Join-Path $env:RUNNER_TEMP "wolf-profile-$language"
             New-Item -ItemType Directory -Force $profile | Out-Null
             $shot = Join-Path $env:RUNNER_TEMP "wolf-$language.png"

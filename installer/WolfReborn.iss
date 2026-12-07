@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser (Experimental)"
-#define AppVersion "0.1.2"
+#define AppVersion "0.1.3"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.1.2.0
+VersionInfoVersion=0.1.3.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
