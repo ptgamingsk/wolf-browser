@@ -75,6 +75,62 @@ function initWolfProfileMenu() {
         Services.prompt.alert(window,"WOLF Browser",tr("Profil sa nepodarilo vytvoriť.","Profil se nepodařilo vytvořit.","Could not create profile."));
       }
     }
+    // The local Google identity is not a WOLF Sync or website login session.
+    const brandIcon = "chrome://browser/content/wolf-brand.ico";
+    const identityFile = current.clone();
+    identityFile.append("wolf-google-profile.json");
+    let googleBusy = false;
+    let googleIdentity = null;
+    async function refreshGoogle() {
+      let identity = null;
+      try {
+        if (identityFile.exists() && !identityFile.isSymlink() && identityFile.fileSize <= 800000) {
+          const value = await IOUtils.readJSON(identityFile.path);
+          if (value?.provider === "google" && typeof value.name === "string" && value.name.length <= 100) {
+            identity = {name:value.name,avatar:""};
+            if (typeof value.avatar === "string" && value.avatar.length <= 700000 &&
+                /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.avatar)) identity.avatar=value.avatar;
+          }
+        }
+      } catch (_) {}
+      googleIdentity=identity;
+      const title=identity?.name || nameFor(current.leafName);
+      button.setAttribute("label",title);
+      button.setAttribute("image",identity?.avatar || brandIcon);
+      button.setAttribute("tooltiptext","WOLF: "+title);
+      button.setAttribute("aria-label","WOLF: "+title);
+    }
+    function googleCommand(action,ev) {
+      if (!ev.isTrusted || googleBusy) return;
+      if (action === "login") {
+        const config=root.clone();
+        config.append("google-client.json");
+        if (!config.exists()) {
+          Services.prompt.alert(window,"WOLF Browser",tr("Chýba lokálny súbor google-client.json. Nastav OAuth podľa návodu. ","Chybí místní soubor google-client.json. Nastav OAuth podle návodu.","Local google-client.json missing. Configure OAuth using the guide."));
+          return;
+        }
+        if (!Services.prompt.confirm(window,"WOLF Browser",tr("Vývojová verzia: použi samostatný testovací Google účet v inom predvolenom prehliadači. WOLF uloží iba meno a fotografiu. Pokračovať?","Vývojová verze: použij samostatný testovací účet Google v jiném výchozím prohlížeči. WOLF uloží pouze jméno a fotografii. Pokračovat?","Development build: use a separate test Google account in another default browser. WOLF saves only name and photo. Continue?"))) return;
+      }
+      googleBusy=true;
+      try {
+        const helper=Services.dirsvc.get("XREExeF",Ci.nsIFile).parent;
+        helper.append("wolf-google");
+        helper.append("wolf-google.exe");
+        const proc=Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+        proc.init(helper);
+        const args=[action,current.path];
+        proc.runwAsync(args,args.length,{observe(subject,topic) {
+          googleBusy=false;
+          if (topic!=="process-finished" || proc.exitValue!==0) {
+            Services.prompt.alert(window,"WOLF Browser",tr("Google operácia sa nepodarila alebo bola zrušená. Skontroluj konfiguráciu a testovací účet.","Operace Google se nezdařila nebo byla zrušena. Zkontroluj konfiguraci a testovací účet.","Google operation failed or was cancelled. Check configuration and test account."));
+          }
+          void refreshGoogle();
+        }},false);
+      } catch (_) {
+        googleBusy=false;
+        Services.prompt.alert(window,"WOLF Browser",tr("Google pomocníka sa nepodarilo spustiť.","Pomocníka Google se nepodařilo spustit.","Could not start Google helper."));
+      }
+    }
     function render() {
       const leaves = ["Profile","Profile-PTGamingSK"];
       const entries = root.directoryEntries;
@@ -104,6 +160,19 @@ function initWolfProfileMenu() {
       add.setAttribute("label",tr("Pridať nový profil","Přidat nový profil","Add new profile"));
       add.addEventListener("command",addProfile);
       popup.append(add);
+      popup.append(document.createXULElement("menuseparator"));
+      const login=document.createXULElement("menuitem");
+      login.id="wolf-google-login";
+      login.setAttribute("label",tr("Prihlásiť / zmeniť Google účet (test)","Přihlásit / změnit účet Google (test)","Sign in / change Google account (test)"));
+      login.addEventListener("command",ev=>googleCommand("login",ev));
+      if(googleBusy) login.setAttribute("disabled","true");
+      popup.append(login);
+      const disconnect=document.createXULElement("menuitem");
+      disconnect.id="wolf-google-disconnect";
+      disconnect.setAttribute("label",tr("Odpojiť Google profil z WOLF","Odpojit profil Google z WOLF","Disconnect Google profile from WOLF"));
+      disconnect.addEventListener("command",ev=>googleCommand("disconnect",ev));
+      if(googleBusy || !googleIdentity) disconnect.setAttribute("disabled","true");
+      popup.append(disconnect);
     }
     const title = nameFor(current.leafName);
     button.setAttribute("label",title);
@@ -112,7 +181,8 @@ function initWolfProfileMenu() {
     // Keep inside the permanent app-menu toolbar item, outside customizable widgets.
     panel.insertBefore(button,mainMenu);
     render();
-    popup.addEventListener("popupshowing",render);
+    popup.addEventListener("popupshowing",()=>{render();void refreshGoogle();});
+    void refreshGoogle();
     button.dataset.wolfInitialized="true";
     button.hidden=false;
     button.removeAttribute("hidden");

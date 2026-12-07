@@ -29,6 +29,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --check homepage/start.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and self-test local Google OAuth helper
+        shell: pwsh
+        run: |
+          dotnet publish tools/google-helper/WolfGoogle.csproj -c Release -r win-x64 --self-contained true -o C:\wolf-google
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & C:\wolf-google\wolf-google.exe --self-test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Restore pinned Gecko Git objects
         id: gecko-cache
         uses: actions/cache/restore@v4
@@ -177,6 +187,8 @@ jobs:
           $p = Start-Process $exe -ArgumentList @('-headless','-new-instance','-profile',('"' + $profile + '"'),'-screenshot',('"' + $homeShot + '"'),$page) -PassThru
           if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Homepage test timed out' }
           if ($p.ExitCode -ne 0 -or !(Test-Path $homeShot)) { throw 'Homepage smoke test failed' }
+          Copy-Item C:\wolf-google (Join-Path $dist 'wolf-google') -Recurse
+          if (!(Test-Path (Join-Path $dist 'wolf-google\wolf-google.exe'))) { throw 'Google helper missing' }
           Copy-Item tools/launch-test.cmd $dist
           Copy-Item README.md $dist\WOLF-README.md
       - name: Verify actual WOLF start-page content in packaged browser
