@@ -120,7 +120,7 @@ internal static partial class Program
         {
             var tile=new TableLayoutPanel{Width=174,Height=198,ColumnCount=1,RowCount=3,
                 Margin=new Padding(8),Padding=new Padding(10),BackColor=Card,Cursor=Cursors.Hand,
-                AccessibleName=accessible,AccessibleRole=AccessibleRole.Group};
+                AccessibleName=accessible,AccessibleRole=AccessibleRole.Grouping};
             tile.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
             tile.RowStyles.Add(new RowStyle(SizeType.Absolute,102));
             tile.RowStyles.Add(new RowStyle(SizeType.Percent,100));
