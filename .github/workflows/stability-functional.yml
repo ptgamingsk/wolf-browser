@@ -1,0 +1,28 @@
+name: WOLF Stability - native passwords and downloads
+on:
+  push:
+    branches: [wolf-stability-lab]
+    paths: ['tools/test_native_features.py', '.github/workflows/stability-functional.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  functional:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Download verified stability Gecko build
+        uses: actions/download-artifact@v4
+        with:
+          name: WOLF-Browser-Gecko-Windows-experimental
+          run-id: 47903698840
+          github-token: ${{ github.token }}
+          path: gecko-test-build
+      - name: Native synthetic password and download roundtrip
+        shell: pwsh
+        run: python tools/test_native_features.py gecko-test-build/firefox.exe

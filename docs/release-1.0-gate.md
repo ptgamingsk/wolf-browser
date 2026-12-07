@@ -14,3 +14,6 @@ This lab starts from the tested Gecko 0.3.0 source. It does not merge or activat
 | Distribution | Current supported Gecko security baseline, license/branding review, Windows signing, installation/uninstall tests, regression and manual desktop acceptance |
 
 Mobile development deferred. All artifacts remain experimental. The new WOLF settings page is a shortcut/control layer; native translation, password and download functionality has not been independently completed by this change.
+
+## Native functional tests
+A separate Windows workflow exercises the already tested build 47903698840 using fresh disposable profiles, a loopback HTTP server, native asynchronous login storage CRUD, restart and profile separation, exact download bytes and manager list, and persistence of download destination mode and tab warmup preference. This is native API integration, not end-user save/autofill prompts, CSV import, primary password, download picker/cancel/resume or a security audit. Those remain release gates. The pinned artifact expires; future runs need a fresh verified build or integration into full build workflow.
