@@ -7,13 +7,20 @@ internal static partial class Program
     static string Field(JsonElement obj,string key) =>
         obj.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()!:"";
     // Standalone controller candidate: validates an upgrade AND a signed recovery
-    // package before planning any installation. This build never executes Setup.
+    // package before planning any installation. Execution is CI-only for now.
     sealed class InstallPlan : IDisposable
     {
         public readonly NativeRelease Upgrade, Rollback;
         readonly FileStream upgradeFile, rollbackFile;
         public InstallPlan(NativeRelease upgrade,NativeRelease rollback,FileStream u,FileStream r)
         { Upgrade=upgrade;Rollback=rollback;upgradeFile=u;rollbackFile=r; }
+        public async Task CopyPackage(bool rollback,string output,CancellationToken ct)
+        {
+            var source=rollback?rollbackFile:upgradeFile;
+            source.Position=0;
+            using var target=new FileStream(output,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true);
+            await source.CopyToAsync(target,ct);target.Flush(true);
+        }
         public void Dispose(){rollbackFile.Dispose();upgradeFile.Dispose();}
     }
     static async Task<FileStream> OpenVerified(PendingNativeUpdate pending,CancellationToken ct)
@@ -84,6 +91,7 @@ internal static partial class Program
     {
         try {
             if(args.Length==1&&args[0]=="--self-test")return await PlanSelfTest()?0:1;
+            if(args.Length==1&&args[0]=="--ci-apply-test")return await RunCiApplyTest();
             if(args.Length!=1||args[0]!="--inspect")return 2;
             var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var root=Path.Combine(local,"PTGamingSK","WOLF Reborn Lab");
