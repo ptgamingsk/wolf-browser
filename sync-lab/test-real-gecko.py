@@ -52,10 +52,10 @@ const [seed, entries, done] = arguments;
 })().catch(error=>done({error:String(error)}));
 """
 
-def cycle(exe, profile, directory, device, seed):
+def cycle(exe, profile, directory, device, seed, port):
     profile.mkdir(exist_ok=True)
     (profile / "user.js").write_text(
-        'user_pref("marionette.port", 2828);\n'
+        f'user_pref("marionette.port", {port});\n'
         'user_pref("browser.shell.checkDefaultBrowser", false);\n'
         'user_pref("browser.aboutwelcome.enabled", false);\n'
         'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
@@ -65,22 +65,32 @@ def cycle(exe, profile, directory, device, seed):
     process = subprocess.Popen([str(exe), "-headless", "-new-instance", "-profile", str(profile),
                                 "--marionette", "about:blank"], env=env)
     sock = None
+    stream = None
     try:
         until = time.monotonic() + 90
         while time.monotonic() < until:
             if process.poll() is not None:
                 raise RuntimeError("Test browser exited")
             try:
-                sock = socket.create_connection(("127.0.0.1",2828),timeout=3)
-                break
-            except OSError:
+                sock = socket.create_connection(("127.0.0.1",port),timeout=3)
+                stream = sock.makefile("rb")
+                hello = read_packet(stream)
+            except (OSError, RuntimeError) as error:
+                if stream is not None:
+                    stream.close()
+                if sock is not None:
+                    sock.close()
+                sock = stream = None
+                print(f"Waiting for Marionette on {port}: {error}",flush=True)
                 time.sleep(1)
-        if sock is None:
-            raise RuntimeError("No test Marionette connection")
-        sock.settimeout(45)
-        with sock.makefile("rb") as stream:
-            if read_packet(stream).get("marionetteProtocol") != 3:
+                continue
+            if hello.get("marionetteProtocol") != 3:
                 raise RuntimeError("Unexpected protocol")
+            break
+        if sock is None or stream is None:
+            raise RuntimeError(f"No test Marionette connection on {port}")
+        sock.settimeout(45)
+        with stream:
             ident = 0
             def call(name,args):
                 nonlocal ident
@@ -107,9 +117,13 @@ def cycle(exe, profile, directory, device, seed):
                                     capture_output=True,check=True,timeout=60)
             merged = json.loads(output.stdout)
             result = places(merged)
-            call("WebDriver:DeleteSession",{})
+            call("Marionette:Quit",{"flags":["eAttemptQuit"]})
+            process.wait(timeout=45)
+            print(f"Finished test profile {profile.name} on port {port}",flush=True)
             return result
     finally:
+        if stream is not None:
+            stream.close()
         if sock:
             sock.close()
         if process.poll() is None:
@@ -130,10 +144,10 @@ if __name__ == "__main__":
         shared.mkdir()
         one, two = root / "one", root / "two"
         d1,d2 = "a"*32,"b"*32
-        assert cycle(exe,one,shared,d1,A) == [A]
-        result = cycle(exe,two,shared,d2,B)
+        assert cycle(exe,one,shared,d1,A,28281) == [A]
+        result = cycle(exe,two,shared,d2,B,28282)
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
-        result = cycle(exe,one,shared,d1,A)
+        result = cycle(exe,one,shared,d1,A,28283)
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
         result = cycle(exe,two,shared,d2,B)
         assert sorted(result,key=lambda x:x["url"]) == [A,B], result
