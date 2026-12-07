@@ -5,6 +5,9 @@ on:
     types: [completed]
     branches: [wolf-integration-lab]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-integrated-preview.yml']
 permissions:
   contents: read
   actions: read
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.id == 47911816349 && github.event.workflow_run.head_sha == '3f4136c361d941477867603aa3b3b60ebe68ee7b')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.id == 47911816349 && github.event.workflow_run.head_sha == '3f4136c361d941477867603aa3b3b60ebe68ee7b')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
