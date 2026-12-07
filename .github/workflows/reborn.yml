@@ -1,4 +1,4 @@
-name: WOLF Browser - unified integration 0.4.1
+name: WOLF Browser - unified integration 0.4.2
 on:
   push:
     branches: [wolf-integration-lab]
@@ -306,7 +306,7 @@ jobs:
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.1-integrated-experimental
+          name: WOLF-Browser-0.4.2-integrated-experimental
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
@@ -320,7 +320,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
-          & $iscc '/DAppVersion=0.4.1' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
+          & $iscc '/DAppVersion=0.4.2' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           if (!(Test-Path 'installer-output\WOLF-Browser-Setup-x64.exe')) { throw 'Setup missing' }
       - name: Test Slovak and Czech installer and installed executable
@@ -385,7 +385,7 @@ jobs:
           } finally { Remove-Item $marker -Force }
           foreach ($language in @('slovak','czech')) {
             $marker = Join-Path $env:RUNNER_TEMP "wolf-installed-$language\wolf-update-version.txt"
-            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.1') { throw 'Wrong integrated setup version' }
+            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.2') { throw 'Wrong integrated setup version' }
           }
           # Verify both profile directories and exercise Gecko independently.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
@@ -415,10 +415,25 @@ jobs:
           Remove-Item -LiteralPath $marker -Force
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  WOLF-Browser-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii
+      - name: Prepare offline signing kit for release owner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force signing-kit | Out-Null
+          Copy-Item installer-output/WOLF-Browser-Setup-x64.exe signing-kit/
+          Copy-Item installer-output/SHA256SUMS.txt signing-kit/
+          Copy-Item update-lab/sign-native.mjs signing-kit/
+          Copy-Item update-lab/sign-integrated.ps1 signing-kit/
+          Copy-Item update-lab/INTEGRATED-SIGNING.md signing-kit/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WOLF-0.4.2-offline-signing-kit
+          path: signing-kit/
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Setup only after installation tests
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.1-integrated-Setup-x64-experimental
+          name: WOLF-Browser-0.4.2-integrated-Setup-x64-experimental
           path: installer-output/
           if-no-files-found: error
           retention-days: 7

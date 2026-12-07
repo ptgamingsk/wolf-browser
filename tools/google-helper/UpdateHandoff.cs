@@ -46,7 +46,7 @@ internal static partial class Program
             File.Move(temp,target,false);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
-    static async Task<PendingNativeUpdate?> ReadPendingReceipt(string dir,RSA key,string current,long now,CancellationToken ct)
+    static async Task<PendingNativeUpdate?> ReadPendingReceipt(string dir,RSA key,string current,long now,CancellationToken ct,string channel="experimental")
     {
         var path=PendingReceipt(dir);
         if(!File.Exists(path))return null;
@@ -60,7 +60,7 @@ internal static partial class Program
         var name=Field(e,"file");
         if(!Regex.IsMatch(name,@"^wolf-\d+\.\d+\.\d+-[a-f0-9]{32}\.pending$"))throw new InvalidDataException("Unsafe staged path");
         var envelope=Convert.FromBase64String(Field(e,"envelope"));
-        var release=VerifyNativeManifest(envelope,key,current,now);
+        var release=VerifyNativeManifest(envelope,key,current,now,channel);
         if(release==null)throw new InvalidDataException("Stale staged update");
         if(!name.StartsWith("wolf-"+release.Version+"-",StringComparison.Ordinal))throw new InvalidDataException("Wrong staged version");
         var staged=Path.Combine(dir,name);

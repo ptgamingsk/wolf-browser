@@ -43,7 +43,7 @@ internal static partial class Program
         foreach(var dir in new[]{root,stage,backup})
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe package directory");
         var upgrade=await ReadPendingReceipt(stage,key,current,now,ct)??throw new InvalidDataException("No signed upgrade");
-        var rollback=await ReadPendingReceipt(backup,key,"0.0.0",now,ct)??throw new InvalidDataException("No signed recovery package");
+        var rollback=await ReadPendingReceipt(backup,key,"0.0.0",now,ct,"recovery")??throw new InvalidDataException("No signed recovery package");
         if(rollback.Release.Version!=current)throw new InvalidDataException("Recovery does not match installed version");
         var u=await OpenVerified(upgrade,ct);
         try {
@@ -63,10 +63,10 @@ internal static partial class Program
             {
                 var bytes=Encoding.UTF8.GetBytes("synthetic package "+version);
                 var hash=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-                var payload=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,product="WOLF Browser",channel="experimental",architecture="win-x64",version,issuedAt=now-1000,expiresAt=now+60000,size=bytes.Length,sha256=hash,url=NativeReleaseRoot+"download/v"+version+"/WOLF-Browser-Setup-x64.exe"});
+                var payload=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,product="WOLF Browser",channel=dir==backup?"recovery":"experimental",architecture="win-x64",version,issuedAt=now-1000,expiresAt=now+60000,size=bytes.Length,sha256=hash,url=NativeReleaseRoot+"download/v"+version+"/WOLF-Browser-Setup-x64.exe"});
                 var sig=rsa.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
                 var envelope=JsonSerializer.SerializeToUtf8Bytes(new{payload=Convert.ToBase64String(payload),signature=Convert.ToBase64String(sig)});
-                var release=VerifyNativeManifest(envelope,rsa,"0.0.0",now)!;
+                var release=VerifyNativeManifest(envelope,rsa,"0.0.0",now,dir==backup?"recovery":"experimental")!;
                 var file=await StageNative(new MemoryStream(bytes),release,dir,CancellationToken.None);
                 WritePendingReceipt(dir,file,envelope);return file;
             }

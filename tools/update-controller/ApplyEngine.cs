@@ -120,10 +120,10 @@ internal static partial class Program
         {
             using var file=File.OpenRead(source);
             var size=file.Length;var digest=Convert.ToHexString(await SHA256.HashDataAsync(file,ct.Token)).ToLowerInvariant();file.Position=0;
-            var payload=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,product="WOLF Browser",channel="experimental",architecture="win-x64",version,issuedAt=now-1000,expiresAt=now+3600000,size,sha256=digest,url=NativeReleaseRoot+"download/v"+version+"/WOLF-Browser-Setup-x64.exe"});
+            var payload=JsonSerializer.SerializeToUtf8Bytes(new{schema=1,product="WOLF Browser",channel=dir==back?"recovery":"experimental",architecture="win-x64",version,issuedAt=now-1000,expiresAt=now+3600000,size,sha256=digest,url=NativeReleaseRoot+"download/v"+version+"/WOLF-Browser-Setup-x64.exe"});
             var sig=key.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
             var envelope=JsonSerializer.SerializeToUtf8Bytes(new{payload=Convert.ToBase64String(payload),signature=Convert.ToBase64String(sig)});
-            var release=VerifyNativeManifest(envelope,key,"0.0.0",now)!;
+            var release=VerifyNativeManifest(envelope,key,"0.0.0",now,dir==back?"recovery":"experimental")!;
             var path=await StageNative(file,release,dir,ct.Token);WritePendingReceipt(dir,path,envelope);
         }
         await StageFixture(Path.Combine(temp,"wolf-controller-packages","0.3.1.exe"),back,"0.3.1");

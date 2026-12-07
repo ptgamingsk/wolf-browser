@@ -31,7 +31,7 @@ internal static partial class Program
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe recovery directory");
         var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var upgrade=await ReadPendingReceipt(stage,key,from,now,ct)??throw new InvalidDataException("Missing upgrade");
-        var rollback=await ReadPendingReceipt(back,key,"0.0.0",now,ct)??throw new InvalidDataException("Missing rollback");
+        var rollback=await ReadPendingReceipt(back,key,"0.0.0",now,ct,"recovery")??throw new InvalidDataException("Missing rollback");
         if(upgrade.Release.Version!=to||rollback.Release.Version!=from)throw new InvalidDataException("Journal does not match signed packages");
         using var source=await OpenVerified(rollback,ct);
         Directory.CreateDirectory(work);
