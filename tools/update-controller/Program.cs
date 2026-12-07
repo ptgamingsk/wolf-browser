@@ -39,9 +39,13 @@ internal static partial class Program
     {
         if(!ValidUpdateVersion(current)||current=="0.0.0")throw new InvalidDataException("Invalid installed version");
         if(UpdateRecoveryRequired(root))throw new InvalidDataException("Unresolved transaction; recovery required");
-        var stage=NativeStageDirectory(root,current);var backup=Path.Combine(stage,"Rollback");
-        foreach(var dir in new[]{root,stage,backup})
+        // Inspection must not create missing staging directories.
+        var parent=Path.Combine(root,"UpdateLab");
+        var stage=Path.Combine(parent,"from-"+current);var backup=Path.Combine(stage,"Rollback");
+        foreach(var dir in new[]{root,parent,stage,backup}){
+            if(!Directory.Exists(dir))throw new InvalidDataException("Missing package directory");
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Unsafe package directory");
+        }
         var upgrade=await ReadPendingReceipt(stage,key,current,now,ct)??throw new InvalidDataException("No signed upgrade");
         var rollback=await ReadPendingReceipt(backup,key,"0.0.0",now,ct,"recovery")??throw new InvalidDataException("No signed recovery package");
         if(rollback.Release.Version!=current)throw new InvalidDataException("Recovery does not match installed version");
@@ -76,6 +80,8 @@ internal static partial class Program
                 try{using var mutate=File.Open(upgrade,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);return false;}catch(IOException){}
             }
             try{using var wrong=await PreparePlan(root,rsa,"0.3.0",now,CancellationToken.None);return false;}catch(InvalidDataException){}
+            if(Directory.Exists(Path.Combine(root,"UpdateLab","from-0.3.0")))return false;
+            Console.WriteLine("Missing version directory rejected without creating it.");
             var journal=Path.Combine(root,"wolf-update-transaction.json");
             File.WriteAllText(journal,"interrupted");
             try{using var blocked=await PreparePlan(root,rsa,"0.3.1",now,CancellationToken.None);return false;}catch(InvalidDataException){}
@@ -90,7 +96,11 @@ internal static partial class Program
     static async Task<int> Main(string[] args)
     {
         try {
-            if(args.Length==1&&args[0]=="--self-test")return await PlanSelfTest()?0:1;
+            if(args.Length==1&&args[0]=="--self-test"){
+                var ok=await PlanSelfTest();
+                Console.WriteLine(ok?"Controller self-test passed":"Controller self-test assertion failed");
+                return ok?0:1;
+            }
             if(args.Length==1&&args[0]=="--ci-apply-test")return await RunCiApplyTest();
             if(args.Length==1&&(args[0]=="--apply"||args[0]=="--recover"))return await RunGatedController(args[0]);
             if(args.Length!=1||args[0]!="--inspect")return 2;
@@ -105,6 +115,7 @@ internal static partial class Program
             using var plan=await PreparePlan(root,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),timeout.Token);
             Console.WriteLine("Verified plan: "+current+" -> "+plan.Upgrade.Version+"; recovery: "+plan.Rollback.Version);
             Console.WriteLine("Inspection only. No installation performed.");return 0;
-        }catch(Exception e){Console.Error.WriteLine("Controller refused: "+e.GetType().Name);return 2;}
+        }catch(Exception e){Console.Error.WriteLine("Controller refused: "+e.GetType().Name);
+            if(args.Length==1&&args[0]=="--self-test")Console.Error.WriteLine(e.Message);return 2;}
     }
 }
