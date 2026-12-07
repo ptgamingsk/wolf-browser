@@ -41,6 +41,33 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Google helper / profile launcher self-test failed' }
           $p = Start-Process C:\wolf-google\wolf-google.exe -ArgumentList '--picker-self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Profile picker data and preferences self-test failed' }
+      - name: Build pinned Windows resource editor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Build the resource editor from a pinned, reviewed upstream revision.
+          $editor = Join-Path $env:RUNNER_TEMP 'wolf-rcedit'
+          git init $editor
+          if ($LASTEXITCODE) { throw 'Resource editor init failed' }
+          git -C $editor remote add origin https://github.com/electron/rcedit.git
+          if ($LASTEXITCODE) { throw 'Resource editor remote failed' }
+          git -C $editor fetch --depth=1 origin 28a13190599ed35f472fbaea1179116a29ff8f10
+          if ($LASTEXITCODE) { throw 'Resource editor fetch failed' }
+          git -C $editor checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Resource editor checkout failed' }
+          if ((git -C $editor rev-parse HEAD) -ne '28a13190599ed35f472fbaea1179116a29ff8f10') { throw 'Resource editor revision mismatch' }
+          # MSVC 18 no longer provides the non-standard locale::empty().
+          $source = Join-Path $editor 'src\rescle.cc'
+          $code = [IO.File]::ReadAllText($source)
+          $old = 'std::locale::empty()'
+          if ([regex]::Matches($code,[regex]::Escape($old)).Count -ne 1) { throw 'Unexpected resource editor source' }
+          [IO.File]::WriteAllText($source,$code.Replace($old,'std::locale::classic()'),[Text.UTF8Encoding]::new($false))
+          cmake -S $editor -B "$editor\build" -A x64 -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON
+          if ($LASTEXITCODE) { throw 'Resource editor configure failed' }
+          cmake --build "$editor\build" --config Release
+          if ($LASTEXITCODE) { throw 'Resource editor build failed' }
+          $tool = Join-Path $editor 'build\Release\rcedit.exe'
+          if (!(Test-Path $tool)) { throw 'Resource editor executable missing' }
       - name: Restore pinned Gecko Git objects
         id: gecko-cache
         uses: actions/cache/restore@v4
@@ -173,22 +200,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # Build the resource editor from a pinned, reviewed upstream revision.
-          $editor = Join-Path $env:RUNNER_TEMP 'wolf-rcedit'
-          git init $editor
-          if ($LASTEXITCODE) { throw 'Resource editor init failed' }
-          git -C $editor remote add origin https://github.com/electron/rcedit.git
-          if ($LASTEXITCODE) { throw 'Resource editor remote failed' }
-          git -C $editor fetch --depth=1 origin 28a13190599ed35f472fbaea1179116a29ff8f10
-          if ($LASTEXITCODE) { throw 'Resource editor fetch failed' }
-          git -C $editor checkout --detach FETCH_HEAD
-          if ($LASTEXITCODE) { throw 'Resource editor checkout failed' }
-          if ((git -C $editor rev-parse HEAD) -ne '28a13190599ed35f472fbaea1179116a29ff8f10') { throw 'Resource editor revision mismatch' }
-          cmake -S $editor -B "$editor\build" -A x64
-          if ($LASTEXITCODE) { throw 'Resource editor configure failed' }
-          cmake --build "$editor\build" --config Release
-          if ($LASTEXITCODE) { throw 'Resource editor build failed' }
-          $tool = Join-Path $editor 'build\Release\rcedit.exe'
+          $tool = Join-Path $env:RUNNER_TEMP 'wolf-rcedit\build\Release\rcedit.exe'
           $dist = 'C:\wolf-gecko\obj-wolf\dist\firefox'
           $exe = Join-Path $dist 'firefox.exe'
           $ico = (Resolve-Path branding/wolf.ico).Path
