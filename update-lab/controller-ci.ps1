@@ -1,4 +1,4 @@
-param([switch]$FailHealth)
+param([switch]$FailHealth,[switch]$InterruptAfterSetup)
 $ErrorActionPreference = 'Stop'
 # Restricted test controller, never packaged or enabled on a user's PC.
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows' -or !$env:RUNNER_TEMP) { throw 'Disposable Windows CI only' }
@@ -11,8 +11,25 @@ $upgrade = Join-Path $dir 'verified-setup.exe'
 $marker = Join-Path $dir 'controller-phase.txt'
 $notice = Join-Path $root 'wolf-update-notice.txt'
 $versionFile = Join-Path $dest 'wolf-update-version.txt'
+$journal = Join-Path $root 'wolf-update-transaction.json'
 $setupArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=slovak',('/DIR="' + $dest + '"'),'/TASKS=""')
 function Phase([string]$name) { Set-Content -LiteralPath $marker -Value $name -NoNewline -Encoding utf8 }
+# Journal is a crash flag only; it never supplies executable paths or authorizes a package.
+function Write-Journal {
+  if (Test-Path -LiteralPath $journal) { throw 'Unresolved transaction already present' }
+  $temp = $journal+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
+  $bytes = [Text.Encoding]::UTF8.GetBytes('{"schema":1,"channel":"ci-only","from":"0.3.0","to":"0.3.1"}')
+  try {
+    $stream = [IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try { $stream.Write($bytes,0,$bytes.Length); $stream.Flush($true) } finally { $stream.Dispose() }
+    [IO.File]::Move($temp,$journal)
+  } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force } }
+}
+function Verify-Journal {
+  $info = Get-Item -LiteralPath $journal
+  if ($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $info.Length -gt 1024) { throw 'Unsafe journal' }
+  if ((Get-Content -LiteralPath $journal -Raw) -cne '{"schema":1,"channel":"ci-only","from":"0.3.0","to":"0.3.1"}') { throw 'Unknown transaction; manual recovery required' }
+}
 function Verify-Package([string]$file,[string]$purpose,[string]$version) {
   $manifest = Join-Path $dir ($purpose+'.json')
   if ((Get-Item $manifest).Length -gt 32768) { throw 'Manifest too large' }
@@ -77,11 +94,25 @@ try {
   # Prove a separate native launcher cannot acquire the gate while we hold it.
   $probe = Start-Process 'C:\wolf-helper\wolf-google.exe' -ArgumentList '--update-launch-gate-test' -Wait -PassThru
   if ($probe.ExitCode -ne 12) { throw 'Native launch interlock did not block' }
+  if (Test-Path -LiteralPath $journal) {
+    Verify-Journal
+    Phase 'recovering-interrupted'
+    if (Get-Process verified-setup,WOLF-Browser-Setup-x64 -ErrorAction SilentlyContinue) { throw 'Installer still running; recovery deferred' }
+    Install $base 'rollback' '0.3.0'
+    if (Test-Path $versionFile) { Remove-Item -LiteralPath $versionFile -Force }
+    Health 'restored-interrupted'
+    Remove-Item -LiteralPath $journal -Force
+    Phase 'recovered-interrupted'
+    exit 21
+  }
   if (Test-Path $versionFile) { throw 'Expected original 0.3.0 fixture' }
+  Write-Journal
   Phase 'installing'
   try {
     Install $upgrade 'upgrade' '0.3.1'
     if ((Get-Content $versionFile -Raw).Trim() -ne '0.3.1') { throw 'Wrong installed version' }
+    # Simulate the controller disappearing after real setup but before health/commit.
+    if ($InterruptAfterSetup) { Phase 'interrupted'; exit 22 }
     if ($FailHealth) { throw 'Injected health failure (CI only)' }
     Health 'updated'
   } catch {
@@ -91,9 +122,11 @@ try {
     Install $base 'rollback' '0.3.0'
     if (Test-Path $versionFile) { Remove-Item -LiteralPath $versionFile -Force }
     Health 'restored'
+    Remove-Item -LiteralPath $journal -Force
     Phase 'rolled-back'
     exit 20
   }
+  Remove-Item -LiteralPath $journal -Force
   $tmpNotice = $notice+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
   try {
     Set-Content -LiteralPath $tmpNotice -Value '0.3.1' -NoNewline -Encoding utf8

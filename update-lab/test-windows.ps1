@@ -121,6 +121,19 @@ try {
 if (!$worker -or !$worker.WaitForExit(600000) -or $worker.ExitCode -ne 20 -or (Get-Content $phase -Raw).Trim() -ne 'rolled-back') { throw 'Automatic rollback did not complete' }
 if ((Get-FileHash $exe).Hash -ne $oldExeHash -or (Get-FileHash $installed).Hash -ne $oldHelperHash -or (Test-Path $notice)) { throw 'Automatic rollback did not restore original binary or incorrectly reported success' }
 if ((Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data') { throw 'Profile missing after rollback' }
+# Interrupt a real installation before health/commit. The next controller invocation
+# must restore the signed baseline before allowing the normal launcher again.
+$journal = Join-Path $root 'wolf-update-transaction.json'
+$interruptArgs = @('-NoProfile','-NonInteractive','-File',('"'+$controller+'"'),'-InterruptAfterSetup')
+$worker = Start-Process pwsh -ArgumentList $interruptArgs -PassThru
+if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 22 -or !(Test-Path $journal) -or (Test-Path $notice)) { throw 'Interrupted transaction fixture failed' }
+$probe = Start-Process $installed -ArgumentList '--update-recovery-probe' -Wait -PassThru
+if ($probe.ExitCode -ne 13) { throw 'Native recovery guard failed' }
+$probe = Start-Process $installed -ArgumentList 'launch' -Wait -PassThru
+if ($probe.ExitCode -ne 13) { throw 'Native launch did not block unresolved transaction' }
+$worker = Start-Controller $false
+if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 21 -or (Test-Path $journal) -or (Get-Content $phase -Raw).Trim() -ne 'recovered-interrupted') { throw 'Interrupted transaction recovery failed' }
+if ((Get-FileHash $exe).Hash -ne $oldExeHash -or (Get-FileHash $installed).Hash -ne $oldHelperHash -or (Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data' -or (Test-Path $notice)) { throw 'Interrupted recovery lost original binaries or data' }
 $beforeAuto = (Get-FileHash $prefs).Hash
 $worker = Start-Controller $false
 if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 0 -or (Get-Content $phase -Raw).Trim() -ne 'updated') { throw 'Automatic update failed' }

@@ -16,6 +16,17 @@ internal static partial class Program
             return new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
         }catch{return null;}
     }
+    // An unresolved installer transaction is never permission to launch potentially
+    // mixed binaries. A malformed or inaccessible journal also blocks launch.
+    static bool UpdateRecoveryRequired(string root)
+    {
+        try {
+            var p=Path.Combine(root,"wolf-update-transaction.json");
+            try{File.GetAttributes(p);return true;}
+            catch(FileNotFoundException){return false;}
+            catch(DirectoryNotFoundException){return false;}
+        }catch{return true;}
+    }
     sealed record PendingNativeUpdate(string Path, NativeRelease Release);
     static string PendingReceipt(string dir)=>Path.Combine(dir,"pending.json");
     // Receipt is only a locator. The release signature and the staged file are reverified
@@ -70,6 +81,12 @@ internal static partial class Program
             if(blocked!=null)return false;
         }
         using(var next=TryAcquireUpdateLaunchGate(root)){if(next==null)return false;}
+        if(UpdateRecoveryRequired(root))return false;
+        var journal=Path.Combine(root,"wolf-update-transaction.json");
+        File.WriteAllText(journal,"interrupted");
+        if(!UpdateRecoveryRequired(root))return false;
+        File.Delete(journal);
+        if(UpdateRecoveryRequired(root))return false;
         var staged=await StageNative(new MemoryStream(data),release,dir,CancellationToken.None);
         WritePendingReceipt(dir,staged,envelope);
         var result=await ReadPendingReceipt(dir,key,"0.3.0",now,CancellationToken.None);
