@@ -4,9 +4,9 @@ import argparse
 import re
 import shutil
 
-MARKER = "/* WOLF REBORN interface */"
+MARKER = "/* WOLF Browser interface */"
 CSS = """
-/* WOLF REBORN interface */
+/* WOLF Browser interface */
 :root {
   --toolbar-bgcolor: #202322;
   --toolbar-color: #edf2ef;

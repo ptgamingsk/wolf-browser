@@ -1,10 +1,10 @@
-# WOLF Browser REBORN
+# WOLF Browser
 
 Čistý vývojový základ pre PTGamingSK, oddelený od WOLF 1.x a predchádzajúceho Chromium experimentu. Základ: Mozilla Firefox/Gecko, natívne spracovanie webu, hesiel, profilov, záložiek a formulárov. Nepoužíva WebView2 ani vlastné vkladanie hesiel cez JavaScript.
 
 ## Stav
 
-Tento repozitár/vetva obsahuje patch vlastného rozhrania a automatizované experimentálne zostavenie zo zdrojov Mozilla. Nie je to hotový inštalátor. Firefox artifact mode používa natívne komponenty z Mozilla CI; kompatibilita s vybraným zdrojovým commitom je podmienkou. Nejde o garantovaný produkčný build, nepoužívaj v ňom reálne heslá. Neupravujeme sandbox, overovanie certifikátov, správcu hesiel, šifrovanie ani ochranu rozšírení.
+Tento repozitár/vetva obsahuje patch vlastného rozhrania a automatizované experimentálne zostavenie zo zdrojov Mozilla. Obsahuje aj experimentálny inštalátor; verzia 0.1.0 prešla základnými CI testami. Firefox artifact mode používa natívne komponenty z Mozilla CI; kompatibilita s vybraným zdrojovým commitom je podmienkou. Nejde o garantovaný produkčný build, nepoužívaj v ňom reálne heslá. Neupravujeme sandbox, overovanie certifikátov, správcu hesiel, šifrovanie ani ochranu rozšírení.
 
 - Upstream: https://github.com/mozilla-firefox/firefox
 - Pripnutá revízia vývojového buildu: bc2fd94327402b85e44e1b47866d88fd420b0b05
@@ -14,7 +14,7 @@ Tento repozitár/vetva obsahuje patch vlastného rozhrania a automatizované exp
 
 ## Zostavenie
 
-Workflow WOLF REBORN – Gecko development build beží na štandardnom Windows GitHub runneri. Získa pripnutú upstream revíziu, overí patch, pripraví MozillaBuild, spustí mach v artifact mode a uloží výstup ako krátkodobý vývojový artefakt, iba ak build a základný test spustenia uspejú. Neukladá verejné vydanie. Pri nedostatku disku alebo nekompatibilite artifact mode sa zostavenie ukončí s chybou; neskryje ju.
+Workflow WOLF Browser – Gecko development build beží na štandardnom Windows GitHub runneri. Získa pripnutú upstream revíziu, overí patch, pripraví MozillaBuild, spustí mach v artifact mode a uloží výstup ako krátkodobý vývojový artefakt, iba ak build a základný test spustenia uspejú. Neukladá verejné vydanie. Pri nedostatku disku alebo nekompatibilite artifact mode sa zostavenie ukončí s chybou; neskryje ju.
 
 ## Povinné testy pred používaním
 
@@ -29,3 +29,7 @@ Samostatný experimentálny Setup používa Inno Setup a ponúka slovenčinu, č
 ## 0.1.1 – dva lokálne profily
 
 Menu vedľa hlavnej ponuky otvorí predvolený profil alebo PTGamingSK v samostatnom okne Gecko. Pôvodný priečinok `Profile` zostáva nezmenený, druhý má vlastný priečinok `Profile-PTGamingSK`. Každý profil má oddelené cookies, záložky, históriu, heslá a nastavenia. Setup vytvára obidva priečinky a odkazy v Štart menu; odinštalovanie ich nemaže. Ponuka funguje iba v týchto dvoch WOLF profiloch, nie v súkromných oknách. Nové okno sa otvorí cez explicitný `-profile` bez násilného vytvárania ďalšieho procesu pre zamknutý profil. CI kontroluje syntax, patch a základné samostatné spustenie obidvoch profilov; interaktívne prepínanie a synchronizácia ešte vyžadujú test. Nejde o bezpečnostnú hranicu medzi používateľmi Windows. Jazyk menu sa riadi jazykom Gecko (sk/cs/en); kompletný preklad prehliadača zatiaľ nie je súčasťou buildu.
+
+## 0.1.2 – WOLF EDITION
+
+Viditeľný názov inštalátora je WOLF Browser (Experimental), výstup WOLF-Browser-Setup-x64.exe. Odkazy v ponuke Štart a na ploche majú odlíšenie Gecko Test, aby nekolidovali s existujúcim WOLF 1.x. Názov vetvy, AppId a interné priečinky WOLF Reborn Lab zostávajú kvôli kompatibilite. Pôvodný vlčí ICO je súčasťou panela a odkazov. Horný panel má zelené akcenty a zaoblené karty, zachováva sa súkromné okno a podpora systémových režimov. Domovská stránka, kompletná lokalizácia a WOLF Update/Sync ešte nie sú hotové. Testy overujú aplikáciu patchu, zahrnutie ikony v inštalácii a základné spustenie; vizuál treba overiť interaktívne. Jadro a profily sa nemenia.
