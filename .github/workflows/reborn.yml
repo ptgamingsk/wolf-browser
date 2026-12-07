@@ -20,6 +20,8 @@ jobs:
           python-version: '3.13'
       - name: Test WOLF source patch
         run: python -m unittest discover -s tools -p "test_*.py" -v
+      - name: Check profile menu JavaScript syntax
+        run: node --check tools/wolf-profiles.js
       - name: Check disk and clone pinned upstream
         shell: pwsh
         run: |
@@ -54,7 +56,11 @@ jobs:
             if ($LASTEXITCODE) { throw 'Mozilla bootstrap failed' }
           } finally { Pop-Location }
       - name: Apply WOLF branding
-        run: python tools/apply_brand.py C:\wolf-gecko branding/wolf.ico
+        run: |
+          python tools/apply_brand.py C:\wolf-gecko branding/wolf.ico
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/apply_profiles.py C:\wolf-gecko tools/wolf-profiles.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native Gecko frontend
         shell: pwsh
         run: |
@@ -119,6 +125,18 @@ jobs:
             $p = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
             if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Installed browser launch timed out' }
             if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Installed browser smoke test failed' }
+          }
+          # Verify both profile directories and exercise Gecko independently.
+          $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
+          $exe = Join-Path $env:RUNNER_TEMP 'wolf-installed-czech\firefox.exe'
+          foreach ($name in @('Profile','Profile-PTGamingSK')) {
+            $profile = Join-Path $root $name
+            if (!(Test-Path $profile -PathType Container)) { throw "Missing WOLF profile: $name" }
+            $shot = Join-Path $env:RUNNER_TEMP "wolf-$name.png"
+            $p = Start-Process $exe -ArgumentList @('-headless','-new-instance','-profile',('"' + $profile + '"'),'-screenshot',('"' + $shot + '"'),'about:blank') -PassThru
+            if (!$p.WaitForExit(90000)) { $p.Kill(); throw "Profile launch timeout: $name" }
+            if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw "Profile launch failed: $name" }
+            if (!(Test-Path (Join-Path $profile 'prefs.js'))) { throw "Profile preferences not created: $name" }
           }
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  WOLF-Browser-REBORN-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii

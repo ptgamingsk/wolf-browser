@@ -6,4 +6,4 @@ if not exist "%~dp0firefox.exe" (
   exit /b 1
 )
 if not exist "%WOLF_PROFILE%" mkdir "%WOLF_PROFILE%" || exit /b 1
-start "" "%~dp0firefox.exe" -no-remote -profile "%WOLF_PROFILE%" about:logins
+start "" "%~dp0firefox.exe" -profile "%WOLF_PROFILE%" about:logins

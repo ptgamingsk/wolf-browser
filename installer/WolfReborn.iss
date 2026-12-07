@@ -1,5 +1,5 @@
 #define AppName "WOLF Browser REBORN (Experimental)"
-#define AppVersion "0.1.0"
+#define AppVersion "0.1.1"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.1.1.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -45,13 +45,15 @@ Source: "C:\wolf-gecko\obj-wolf\dist\firefox\*"; DestDir: "{app}"; Flags: ignore
 
 [Dirs]
 Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"; Flags: uninsneveruninstall
+Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"; Flags: uninsneveruninstall
 
 [Icons]
-Name: "{autoprograms}\WOLF Reborn Lab"; Filename: "{app}\firefox.exe"; Parameters: "-no-remote -profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\firefox.exe"
-Name: "{autodesktop}\WOLF Reborn Lab"; Filename: "{app}\firefox.exe"; Parameters: "-no-remote -profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\firefox.exe"; Tasks: desktopicon
+Name: "{autoprograms}\WOLF Reborn Lab"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\firefox.exe"
+Name: "{autoprograms}\WOLF Reborn Lab - PTGamingSK"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"""; IconFilename: "{app}\firefox.exe"
+Name: "{autodesktop}\WOLF Reborn Lab"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\firefox.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\firefox.exe"; Parameters: "-no-remote -profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; Description: "{cm:LaunchProgram,WOLF Reborn Lab}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; Description: "{cm:LaunchProgram,WOLF Reborn Lab}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 function InitializeSetup(): Boolean;

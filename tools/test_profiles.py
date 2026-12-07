@@ -1,0 +1,34 @@
+import tempfile
+import unittest
+from pathlib import Path
+from apply_profiles import apply, ANCHOR, MARKER
+
+class ProfilePatchTest(unittest.TestCase):
+    def test_patch_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            chrome = root / "browser/base/content"
+            chrome.mkdir(parents=True)
+            markup = chrome / "navigator-toolbox.inc.xhtml"
+            markup.write_text(ANCHOR + ' removable="false"/>', encoding="utf-8")
+            main = chrome / "browser-main.js"
+            main.write_text("// upstream", encoding="utf-8")
+            css = root / "browser/themes/shared/browser-shared.css"
+            css.parent.mkdir(parents=True)
+            css.write_text("/* upstream */", encoding="utf-8")
+            script = Path(__file__).with_name("wolf-profiles.js")
+            apply(root, script)
+            apply(root, script)
+            self.assertEqual(markup.read_text().count(MARKER), 1)
+            self.assertEqual(main.read_text().count("function initWolfProfileMenu("), 1)
+            self.assertEqual(css.read_text().count("/* WOLF local profile selector */"), 1)
+            self.assertIn("Profile-PTGamingSK", main.read_text())
+            self.assertIn('if (!ev.isTrusted', main.read_text())
+    def test_bad_anchor(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with self.assertRaises(FileNotFoundError):
+                apply(root, Path(__file__).with_name("wolf-profiles.js"))
+
+if __name__ == "__main__":
+    unittest.main()

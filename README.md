@@ -25,3 +25,7 @@ Dokumentácia: https://firefox-source-docs.mozilla.org/contributing/build/artifa
 ## Jazyk a testovací inštalátor
 
 Samostatný experimentálny Setup používa Inno Setup a ponúka slovenčinu, češtinu a angličtinu. Inštaluje sa do odlišného priečinka a používa oddelený testovací profil. CI overuje tichú inštaláciu s voľbou oboch jazykov a spustenie nainštalovaného prehliadača. Setup je nepodpísaný testovací artefakt, nie verejné vydanie. Lokalizácia samotného Gecko UI vyžaduje kompatibilné jazykové balíky sk a cs; nie je zatiaľ súčasťou tohto buildu. Žiadne prepisovanie pôvodného WOLF ani automatické aktualizácie produkčného prehliadača.
+
+## 0.1.1 – dva lokálne profily
+
+Menu vedľa hlavnej ponuky otvorí predvolený profil alebo PTGamingSK v samostatnom okne Gecko. Pôvodný priečinok `Profile` zostáva nezmenený, druhý má vlastný priečinok `Profile-PTGamingSK`. Každý profil má oddelené cookies, záložky, históriu, heslá a nastavenia. Setup vytvára obidva priečinky a odkazy v Štart menu; odinštalovanie ich nemaže. Ponuka funguje iba v týchto dvoch WOLF profiloch, nie v súkromných oknách. Nové okno sa otvorí cez explicitný `-profile` bez násilného vytvárania ďalšieho procesu pre zamknutý profil. CI kontroluje syntax, patch a základné samostatné spustenie obidvoch profilov; interaktívne prepínanie a synchronizácia ešte vyžadujú test. Nejde o bezpečnostnú hranicu medzi používateľmi Windows. Jazyk menu sa riadi jazykom Gecko (sk/cs/en); kompletný preklad prehliadača zatiaľ nie je súčasťou buildu.
