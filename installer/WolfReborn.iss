@@ -1,5 +1,5 @@
-#define AppName "WOLF Browser (Experimental)"
-#define AppVersion "0.1.3"
+#define AppName "WOLF Browser"
+#define AppVersion "0.1.4"
 [Setup]
 AppId=PTGamingSK.WOLF.Reborn.Lab
 AppName={#AppName}
@@ -24,7 +24,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 ShowLanguageDialog=yes
-VersionInfoVersion=0.1.3.0
+VersionInfoVersion=0.1.4.0
 VersionInfoCompany=PTGamingSK
 
 [Languages]
@@ -49,15 +49,18 @@ Source: "..\branding\wolf.ico"; DestDir: "{app}"; Flags: ignoreversion
 Type: files; Name: "{autoprograms}\WOLF Reborn Lab.lnk"
 Type: files; Name: "{autoprograms}\WOLF Reborn Lab - PTGamingSK.lnk"
 Type: files; Name: "{autodesktop}\WOLF Reborn Lab.lnk"
+Type: files; Name: "{autoprograms}\WOLF Browser - Gecko Test.lnk"
+Type: files; Name: "{autoprograms}\WOLF Browser - Gecko Test - PTGamingSK.lnk"
+Type: files; Name: "{autodesktop}\WOLF Browser - Gecko Test.lnk"
 
 [Dirs]
 Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"; Flags: uninsneveruninstall
 Name: "{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"; Flags: uninsneveruninstall
 
 [Icons]
-Name: "{autoprograms}\WOLF Browser - Gecko Test"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"
-Name: "{autoprograms}\WOLF Browser - Gecko Test - PTGamingSK"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"""; IconFilename: "{app}\wolf.ico"
-Name: "{autodesktop}\WOLF Browser - Gecko Test"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"; Tasks: desktopicon
+Name: "{autoprograms}\WOLF Browser"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"
+Name: "{autoprograms}\WOLF Browser - PTGamingSK"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile-PTGamingSK"""; IconFilename: "{app}\wolf.ico"
+Name: "{autodesktop}\WOLF Browser"; Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; IconFilename: "{app}\wolf.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\firefox.exe"; Parameters: "-profile ""{localappdata}\PTGamingSK\WOLF Reborn Lab\Profile"""; Description: "{cm:LaunchProgram,WOLF Browser}"; Flags: nowait postinstall skipifsilent unchecked

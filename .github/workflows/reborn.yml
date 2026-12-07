@@ -136,6 +136,14 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "Setup failed: $language $($p.ExitCode)" }
             $exe = Join-Path $dest 'firefox.exe'
             if (!(Test-Path $exe)) { throw 'Installed executable missing' }
+            $shell = New-Object -ComObject WScript.Shell
+            $programs = $shell.SpecialFolders.Item('Programs')
+            foreach ($shortcut in @('WOLF Browser.lnk','WOLF Browser - PTGamingSK.lnk')) {
+              $linkPath = Join-Path $programs $shortcut
+              if (!(Test-Path $linkPath)) { throw "Missing renamed shortcut: $shortcut" }
+              $link = $shell.CreateShortcut($linkPath)
+              if ($link.TargetPath -ne $exe) { throw "Incorrect shortcut target: $shortcut" }
+            }
             if (!(Test-Path (Join-Path $dest 'wolf.ico'))) { throw 'WOLF icon missing' }
             foreach ($asset in @('index.html','style.css','wolf.ico')) {
               if (!(Test-Path (Join-Path $dest "wolf-home\$asset"))) { throw "Homepage asset missing: $asset" }
