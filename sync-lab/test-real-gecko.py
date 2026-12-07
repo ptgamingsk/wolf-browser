@@ -1,8 +1,10 @@
 """CI-only real WOLF Gecko Places roundtrip in disposable profiles."""
 import argparse
+from contextlib import closing
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -32,21 +34,24 @@ const done = arguments[arguments.length - 1];
   if (folder.title !== "WOLF Sync Lab" || folder.parentGuid !== b.unfiledGuid || folder.type !== b.TYPE_FOLDER)
     throw Error("Unexpected test folder");
   async function list() {
-    // Native Places tree API uses uri strings, not fetch().childCount.
-    const tree = await PlacesUtils.promiseBookmarksTree(guid);
-    if (!tree || tree.guid !== guid || tree.typeCode !== b.TYPE_FOLDER ||
-        tree.parentGuid !== b.unfiledGuid || tree.title !== "WOLF Sync Lab")
-      throw Error("Unexpected test folder tree");
-    const children = tree.children ?? [];
-    if (!Array.isArray(children) || children.length > 5000)
-      throw Error("Invalid test folder tree children");
-    const result = [];
-    for (const item of children) {
-      if (item.typeCode !== b.TYPE_BOOKMARK || typeof item.uri !== "string")
-        throw Error("Unexpected item in flat test folder");
-      result.push({url:item.uri, title:item.title ?? ""});
-    }
-    return result;
+    // Read through the native Places connection, using the same parent/child
+    // relation as promiseBookmarksTree. Never write directly to SQLite.
+    const db = await PlacesUtils.promiseDBConnection();
+    const rows = await db.executeCached(
+      "SELECT child.type AS kind, child.title AS title, place.url AS url " +
+      "FROM moz_bookmarks AS parent JOIN moz_bookmarks AS child ON child.parent = parent.id " +
+      "LEFT JOIN moz_places AS place ON place.id = child.fk " +
+      "WHERE parent.guid = :guid ORDER BY child.position",
+      {guid}
+    );
+    if (rows.length > 5000) throw Error("Too many test bookmarks");
+    return rows.map(row => {
+      const kind = row.getResultByName("kind");
+      const url = row.getResultByName("url");
+      if (Number(kind) !== Number(b.TYPE_BOOKMARK) || typeof url !== "string")
+        throw Error("Unexpected test folder item: " + JSON.stringify({kind,url}));
+      return {url, title:row.getResultByName("title") ?? ""};
+    });
   }
   if (entries !== null) {
     if (!Array.isArray(entries)) throw Error("Invalid incoming bookmarks");
@@ -144,7 +149,19 @@ def cycle(exe, profile, directory, device, seed, port):
             assert sorted(result,key=lambda x:x["url"]) == sorted(merged,key=lambda x:x["url"]), "Gecko import mismatch"
             call("Marionette:Quit",{"flags":["eAttemptQuit"]})
             process.wait(timeout=45)
-            print(f"Finished test profile {profile.name} on port {port}",flush=True)
+            # Independent verification after graceful shutdown: read only the
+            # disposable test profile database, not any installed user profile.
+            db_file = profile / "places.sqlite"
+            with closing(sqlite3.connect(db_file.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                rows = db.execute(
+                    "SELECT p.url, c.title FROM moz_bookmarks f "
+                    "JOIN moz_bookmarks c ON c.parent=f.id "
+                    "JOIN moz_places p ON p.id=c.fk "
+                    "WHERE f.guid=? AND f.type=2 AND c.type=1 ORDER BY c.position",
+                    (FOLDER,)).fetchall()
+            persisted = [{"url":url,"title":title or ""} for url,title in rows]
+            assert sorted(persisted,key=lambda x:x["url"]) == sorted(result,key=lambda x:x["url"]), f"Persisted bookmarks differ: {persisted}"
+            print(f"Finished test profile {profile.name} on port {port}: persisted {persisted}",flush=True)
             return result
     finally:
         if stream is not None:
