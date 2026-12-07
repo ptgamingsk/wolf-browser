@@ -23,7 +23,48 @@ CSS = """
 #nav-bar, #PersonalToolbar { background-color: #202322; color: #edf2ef; }
 #urlbar-background { border-radius: 18px !important; }
 #urlbar[focused] > #urlbar-background { outline-color: #53fc18; }
-.tabbrowser-tab[selected] .tab-background { box-shadow: inset 0 -2px #53fc18; }
+/* WOLF horizontal tab cards 0.2.8.
+ * Only normal horizontal tabs; leave native tab geometry, drag and drop,
+ * pinned tabs, groups, split views, keyboard focus and container cues intact.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *) {
+    --wolf-tab-card-style: 1;
+    --tab-border-radius: 10px;
+    --tab-background-color: #242927;
+    --tab-background-color-hover: #303b32;
+    --tab-background-color-selected: #303a31;
+    --tab-border-color: #38423b;
+    --tab-border-color-hover: #71935e;
+    --tab-border-color-selected: #53fc18;
+    --tab-border-color-accent: #53fc18;
+    --tab-text-color: #dce5df;
+    --tab-text-color-selected: #f4fff0;
+    --tab-box-shadow-selected: inset 0 -2px #53fc18, 0 0 5px #53fc1826;
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *) > .tab-stack > .tab-background {
+    border-color: var(--tab-border-color);
+    border-radius: var(--tab-border-radius);
+    background-color: var(--tab-background-color);
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned], [selected], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *):hover > .tab-stack > .tab-background {
+    border-color: var(--tab-border-color-hover);
+    background-color: var(--tab-background-color-hover);
+  }
+  #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab[selected]:not([pinned], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *) > .tab-stack > .tab-background {
+    background: var(--tab-background-color-selected);
+    border-color: var(--tab-border-color-selected);
+    box-shadow: var(--tab-box-shadow-selected);
+  }
+  #tabbrowser-tabs[orient="horizontal"]:not([movingtab], [movingtab-group]) .tabbrowser-tab:not([pinned], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *):active > .tab-stack > .tab-background {
+    filter: brightness(1.08);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #tabbrowser-tabs[orient="horizontal"]:not([movingtab], [movingtab-group]) .tabbrowser-tab:not([pinned], [multiselected], [usercontextid], [small-stack], [big-stack], tab-group *, tab-split-view-wrapper *) > .tab-stack > .tab-background {
+      transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, filter 100ms ease;
+    }
+  }
+}
 """
 
 def apply(root: Path, icon: Path):

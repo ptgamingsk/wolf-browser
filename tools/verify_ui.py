@@ -113,8 +113,25 @@ def check(exe, profile, expected_profile=None):
             if time.monotonic() >= until_saved:
                 raise RuntimeError("WOLF reset did not save")
             time.sleep(0.25)
+        # Confirm actual browser chrome receives the new style, not just source CSS.
+        call("Marionette:SetContext", {"value": "chrome"})
+        tab_style = execute("""const strip=document.getElementById('tabbrowser-tabs');
+            const tab=strip.querySelector('.tabbrowser-tab[selected]');
+            const bg=tab?.querySelector('.tab-background');
+            const style=bg && getComputedStyle(bg);
+            return {orientation:strip.getAttribute('orient'), selected:!!tab,
+                marker:tab && getComputedStyle(tab).getPropertyValue('--wolf-tab-card-style').trim(),
+                radius:style?.borderTopLeftRadius,
+                background:style?.backgroundColor,
+                forced:matchMedia('(forced-colors: active)').matches,
+                contrast:matchMedia('(prefers-contrast: no-preference)').matches};""")
+        print("WOLF tab style:", tab_style, flush=True)
+        if not tab_style.get("selected"):
+            raise RuntimeError("Selected browser tab missing")
+        if tab_style.get("orientation") == "horizontal" and not tab_style.get("forced") and tab_style.get("contrast"):
+            if tab_style.get("marker") != "1" or tab_style.get("radius") != "10px" or tab_style.get("background") != "rgb(48, 58, 49)":
+                raise RuntimeError(f"WOLF tab cards not applied: {tab_style}")
         if expected_profile:
-            call("Marionette:SetContext", {"value": "chrome"})
             deadline = time.monotonic() + 20
             while True:
                 data = call("WebDriver:ExecuteScript", {

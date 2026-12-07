@@ -15,7 +15,7 @@ SUPPORT = '''      <toolbarbutton id="appMenu-wolf-support"
 OLD_SYNC = 'pane-account-sync-title2 = Account and sync\n    .title = Account and sync'
 NEW_SYNC = 'pane-account-sync-title2 = Mozilla account and sync (legacy)\n    .title = Mozilla account and sync (legacy)'
 ABOUT_ANCHOR = '          <description class="text-blurb" id="currentChannelText"'
-ABOUT = '''          <description class="text-blurb" id="wolf-build-identity">WOLF Browser 0.2.7 — PTGamingSK. Experimental Gecko-based build. WOLF Sync and WOLF Update are not yet available.</description>
+ABOUT = '''          <description class="text-blurb" id="wolf-build-identity">WOLF Browser 0.2.8 — PTGamingSK. Experimental Gecko-based build. WOLF Sync and WOLF Update are not yet available.</description>
 '''
 
 def insert(text, anchor, addition):

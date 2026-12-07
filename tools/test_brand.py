@@ -24,6 +24,10 @@ class BrandingTest(unittest.TestCase):
             self.assertEqual(ftl.read_text().count("WOLF Browser"), 5)
             self.assertIn("-vendor-short-name = Mozilla", ftl.read_text())
             self.assertEqual(css.read_text().count(MARKER), 1)
+            self.assertEqual(css.read_text().count("WOLF horizontal tab cards 0.2.8"), 1)
+            self.assertIn("--wolf-tab-card-style: 1", css.read_text())
+            self.assertIn("prefers-reduced-motion: no-preference", css.read_text())
+            self.assertIn("forced-colors: none", css.read_text())
             self.assertEqual((brand / "firefox.ico").read_bytes(), icon.read_bytes())
     def test_reject_unknown_layout(self):
         with tempfile.TemporaryDirectory() as temp:
