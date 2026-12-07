@@ -416,6 +416,35 @@ jobs:
           Remove-Item -LiteralPath $marker -Force
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  WOLF-Browser-Setup-x64.exe" | Set-Content 'installer-output\SHA256SUMS.txt' -Encoding ascii
+      - name: Exercise packaged controller, real rollback and consecutive automatic updates
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packages = Join-Path $env:RUNNER_TEMP 'wolf-controller-packages'
+          New-Item -ItemType Directory -Force $packages | Out-Null
+          $setup = (Resolve-Path installer-output/WOLF-Browser-Setup-x64.exe).Path
+          Copy-Item $setup (Join-Path $packages '0.4.4.exe')
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          foreach ($version in @('0.4.5','0.4.6')) {
+            & $iscc "/DAppVersion=$version" '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
+            if ($LASTEXITCODE) { throw "Fixture $version build failed" }
+            Copy-Item $setup (Join-Path $packages "$version.exe")
+          }
+          Copy-Item (Join-Path $packages '0.4.4.exe') $setup -Force
+          $dest = Join-Path $env:RUNNER_TEMP 'wolf-upgrade-fixture'
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=slovak',('/DIR="' + $dest + '"'),'/TASKS=""') -PassThru
+          if (!$p.WaitForExit(180000) -or $p.ExitCode -ne 0) { throw 'Baseline setup failed' }
+          $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
+          Set-Content (Join-Path $root 'Profile-PTGamingSK\wolf-test-preserve.txt') 'synthetic profile data' -Encoding utf8
+          $instance = Join-Path $root ('UpdateWorkers\worker-' + [Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force $instance | Out-Null
+          $worker = Join-Path $instance 'wolf-update-controller.exe'
+          Copy-Item (Join-Path $root 'UpdateController\wolf-update-controller.exe') $worker
+          $p = Start-Process $worker -ArgumentList '--ci-apply-test' -PassThru -NoNewWindow
+          if (!$p.WaitForExit(1800000) -or $p.ExitCode -ne 0) { throw 'Consecutive update or rollback test failed' }
+          $expected = ((Get-Content installer-output/SHA256SUMS.txt -Raw).Trim() -split ' ')[0]
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'Candidate bytes changed by fixture tests' }
       - name: Prepare offline signing kit for release owner
         shell: pwsh
         run: |

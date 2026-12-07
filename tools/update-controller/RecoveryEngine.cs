@@ -56,7 +56,7 @@ internal static partial class Program
     {
         var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var root=Path.Combine(local,"PTGamingSK","WOLF Reborn Lab");
-        // Download/check activation does not authorize unattended installation.
+        // Both explicit activation and local opt-out policy are enforced.
         if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return 0;
         var dest=Path.Combine(local,"Programs","PTGamingSK","WOLF Reborn Lab");
         var workers=Path.Combine(root,"UpdateWorkers");
@@ -70,8 +70,13 @@ internal static partial class Program
         using var ct=new CancellationTokenSource(TimeSpan.FromHours(13));
         var from=ReadInstalled(dest);
         if(command=="--recover"){
-            // Recovery may change the version; retain the signed receipts until recovery finishes.
-            return await RecoverTransaction(root,dest,work,key,ct.Token);
+            // The launcher may still be releasing its gate. Never force it closed.
+            for(var i=0;i<20;i++){
+                var recovered=await RecoverTransaction(root,dest,work,key,ct.Token);
+                if(recovered!=12)return recovered;
+                await Task.Delay(500,ct.Token);
+            }
+            return 12;
         }
         var stage=NativeStageDirectory(root,from);
         var pending=await ReadPendingReceipt(stage,key,from,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
