@@ -1,7 +1,12 @@
-name: WOLF Browser - Gecko development build
+name: WOLF Browser - Gecko development build (Sync UI lab)
 on:
   push:
-    branches: [wolf-reborn]
+    branches: [wolf-sync-lab]
+    paths:
+      - 'tools/apply_wolf_sync.py'
+      - 'tools/test_wolf_sync.py'
+      - 'tools/verify_ui.py'
+      - '.github/workflows/reborn.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -194,6 +199,8 @@ jobs:
           python tools/apply_home.py C:\wolf-gecko tools/wolf-home.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/apply_newtab.py C:\wolf-gecko homepage branding/wolf.ico
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/apply_wolf_sync.py C:\wolf-gecko C:\wolf-l10n
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build native Gecko frontend
         id: gecko-build

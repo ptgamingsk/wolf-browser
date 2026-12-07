@@ -114,6 +114,26 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
             if time.monotonic() >= until_saved:
                 raise RuntimeError("WOLF reset did not save")
             time.sleep(0.25)
+        # Verify the separate native WOLF Sync settings preview in the actual package.
+        call("WebDriver:Navigate", {"url":"about:preferences#wolfSync"})
+        until_sync = time.monotonic() + 30
+        while True:
+            state = execute("""const nav=document.querySelector('#categories [view="paneWolfSync"]');
+                const pane=document.querySelector('setting-pane[data-category="paneWolfSync"]');
+                const group=pane?.querySelector('setting-group[groupid="wolfSyncStatus"]');
+                const original=document.querySelector('#categories [view="paneSync"]');
+                return {nav:!!nav && !nav.hidden, original:!!original,
+                    pane:!!pane && !pane.hidden && pane.getBoundingClientRect().height>0,
+                    group:!!group && group.getBoundingClientRect().height>0,
+                    status:!!group?.querySelector('[data-l10n-id="wolf-sync-connection"]'),
+                    scope:!!group?.querySelector('[data-l10n-id="wolf-sync-scope"]')};""")
+            if all(state.values()):
+                print("WOLF Sync settings preview:",state,flush=True)
+                break
+            if time.monotonic() >= until_sync:
+                raise RuntimeError(f"WOLF Sync settings preview not rendered: {state}")
+            time.sleep(0.25)
+        call("WebDriver:Navigate", {"url":"about:home"})
         # Confirm actual browser chrome receives the new style, not just source CSS.
         call("Marionette:SetContext", {"value": "chrome"})
         tab_style = execute("""const strip=document.getElementById('tabbrowser-tabs');

@@ -30,3 +30,7 @@ not a real Gecko instance. Tests run with Node.js 24:
 `node --test sync-lab/*.test.mjs`.
 Next gate: opt-in real Gecko integration with disposable profiles, a reviewed bridge
 between Gecko and the local filesystem, and a real cloud-client round trip.
+
+## Stage 3 — verified Gecko roundtrip and settings preview
+Successful Windows integration run 47859667027 verified two disposable Gecko profiles, bidirectional additive exchange, persistent storage, and no duplicates. The test waits for Places browser startup before touching test bookmarks.
+The next experimental build adds a separate WOLF Sync pane in native settings (en-US/sk/cs). It deliberately reports not connected; no account, cloud, passwords, real bookmark transfer, or automatic task is enabled. Mozilla Sync remains separate. The build workflow runs only on the lab branch; no release is published. Native UI verification is required before advancing to the transport bridge.
