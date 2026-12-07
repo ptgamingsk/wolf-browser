@@ -50,8 +50,8 @@ internal static partial class Program
     {
         var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var root=Path.Combine(local,"PTGamingSK","WOLF Reborn Lab");
-        // Hard-coded activation is false in both compiled programs, independent of opt-in.
-        if(!NativeUpdateEnabled(root))return 0;
+        // Download/check activation does not authorize unattended installation.
+        if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return 0;
         var dest=Path.Combine(local,"Programs","PTGamingSK","WOLF Reborn Lab");
         var controllerDir=Path.Combine(root,"UpdateController");
         if(!string.Equals(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar),

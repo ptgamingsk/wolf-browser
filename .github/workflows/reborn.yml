@@ -1,4 +1,4 @@
-name: WOLF Browser - unified integration 0.4.2
+name: WOLF Browser - unified integration 0.4.3
 on:
   push:
     branches: [wolf-integration-lab]
@@ -306,7 +306,7 @@ jobs:
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.2-integrated-experimental
+          name: WOLF-Browser-0.4.3-integrated-experimental
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
@@ -320,7 +320,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
-          & $iscc '/DAppVersion=0.4.2' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
+          & $iscc '/DAppVersion=0.4.3' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           if (!(Test-Path 'installer-output\WOLF-Browser-Setup-x64.exe')) { throw 'Setup missing' }
       - name: Test Slovak and Czech installer and installed executable
@@ -367,12 +367,13 @@ jobs:
             if ($p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw 'Installed browser smoke test failed' }
           }
           # Controller must be installed outside browser binaries. Both entry
-          # points must remain inert even with a local opt-in marker.
+          # points must remain inert when checks are opted out. The native self-test
+          # separately verifies the default-on check policy and the install gate.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
           $controller = Join-Path $root 'UpdateController\wolf-update-controller.exe'
           if (!(Test-Path $controller)) { throw 'Installed controller missing' }
           $marker = Join-Path $root 'wolf-update-enabled.txt'
-          Set-Content $marker '1' -Encoding ascii -NoNewline
+          Set-Content $marker '0' -Encoding ascii -NoNewline
           try {
             foreach ($arg in @('--self-test','--apply','--recover')) {
               $p = Start-Process $controller -ArgumentList $arg -PassThru
@@ -385,7 +386,7 @@ jobs:
           } finally { Remove-Item $marker -Force }
           foreach ($language in @('slovak','czech')) {
             $marker = Join-Path $env:RUNNER_TEMP "wolf-installed-$language\wolf-update-version.txt"
-            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.2') { throw 'Wrong integrated setup version' }
+            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.3') { throw 'Wrong integrated setup version' }
           }
           # Verify both profile directories and exercise Gecko independently.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
@@ -426,14 +427,14 @@ jobs:
           Copy-Item update-lab/INTEGRATED-SIGNING.md signing-kit/
       - uses: actions/upload-artifact@v4
         with:
-          name: WOLF-0.4.2-offline-signing-kit
+          name: WOLF-0.4.3-offline-signing-kit
           path: signing-kit/
           if-no-files-found: error
           retention-days: 7
       - name: Upload Setup only after installation tests
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.2-integrated-Setup-x64-experimental
+          name: WOLF-Browser-0.4.3-integrated-Setup-x64-experimental
           path: installer-output/
           if-no-files-found: error
           retention-days: 7

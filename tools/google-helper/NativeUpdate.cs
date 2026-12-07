@@ -10,7 +10,10 @@ internal static partial class Program
 {
     // Owner-provided public verification key. Private key stays offline.
     // Never trust a key downloaded alongside a manifest.
-    static readonly bool NativeUpdateActivationApproved=false;
+    // Automatic checking and verified staging are enabled by default.
+    // Silent execution is an independent gate until the packaged controller is validated.
+    static readonly bool NativeUpdateActivationApproved=true;
+    static readonly bool NativeAutoInstallApproved=false;
     const string NativeUpdatePublicKeyPem=@"-----BEGIN PUBLIC KEY-----
 MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxANVjj5IHSaijtdoj3L6
 SAcoVKrUq+Y1P7mfGJ7D9P8r8oCSQeYes8IF6qEb39HHzouu5or4UbMmp8Un70zT
@@ -23,7 +26,7 @@ kVxawQ+NJa/2dT+NiWxhlf4VRNFNbHpr4BdlX3ZY/MlytF5ss2YI/wIZ207Fyo6m
 bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
 -----END PUBLIC KEY-----";
     const string NativeReleaseRoot="https://github.com/ptgamingsk/wolf-browser/releases/";
-    const string NativeManifestUrl=NativeReleaseRoot+"latest/download/wolf-update-native.json";
+    const string NativeManifestUrl=NativeReleaseRoot+"download/wolf-native-channel/wolf-update-native.json";
     const long NativeMaxSetup=1024L*1024*1024;
     sealed record NativeRelease(string Version,long Size,string Sha256,string Url);
     static bool ValidUpdateVersion(string? v)=>v!=null&&Regex.IsMatch(v,@"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$");
@@ -41,6 +44,8 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
         if(!NativeUpdateActivationApproved||NativeUpdatePublicKeyPem.Length==0)return false;
         try {
             var p=Path.Combine(root,"wolf-update-enabled.txt");
+            if(!Directory.Exists(root)||(File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)return false;
+            try{File.GetAttributes(p);}catch(FileNotFoundException){return true;}
             return File.Exists(p)&&new FileInfo(p).Length<=8&&(File.GetAttributes(p)&FileAttributes.ReparsePoint)==0&&File.ReadAllText(p).Trim()=="1";
         }catch{return false;}
     }
@@ -58,7 +63,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
     // Do not download or execute arbitrary controller paths from release metadata.
     static void StartExternalUpdateController(string root,bool recover)
     {
-        if(!NativeUpdateEnabled(root))return;
+        if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return;
         try {
             var dir=Path.Combine(root,"UpdateController");
             var exe=Path.Combine(dir,"wolf-update-controller.exe");
@@ -292,7 +297,12 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.1");
             if(!ConsumeUpdateNotice(root,"0.3.1")||ConsumeUpdateNotice(root,"0.3.1"))return false;
             File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.0");
-            return !ConsumeUpdateNotice(root,"0.3.1")&&!NativeUpdateEnabled(root)&&!AllowedNativeUri(new Uri("https://evil.example/"));
+            if(ConsumeUpdateNotice(root,"0.3.1")||!NativeUpdateEnabled(root)||NativeAutoInstallApproved)return false;
+            var marker=Path.Combine(root,"wolf-update-enabled.txt");
+            File.WriteAllText(marker,"0");if(NativeUpdateEnabled(root))return false;
+            File.WriteAllText(marker,"1");if(!NativeUpdateEnabled(root))return false;
+            File.WriteAllText(marker,"invalid");if(NativeUpdateEnabled(root))return false;
+            return !AllowedNativeUri(new Uri("https://evil.example/"));
         }finally{Directory.Delete(root,true);}
     }
 }
