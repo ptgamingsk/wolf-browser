@@ -6,7 +6,7 @@ import {join} from 'node:path';
 if(process.env.GITHUB_ACTIONS!=='true')throw Error('Disposable CI only');
 const [base,update,dir]=process.argv.slice(2);
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072});
-await writeFile(join(dir,'controller-public.pem'),publicKey.export({type:'spki',format:'pem'}),{flag:'wx'});
+await writeFile(join(dir,'controller-public.json'),JSON.stringify(publicKey.export({format:'jwk'})),{flag:'wx'});
 for(const [file,version,purpose] of [[base,'0.3.0','rollback'],[update,'0.3.1','upgrade']]){
   const h=createHash('sha256');let size=0;
   for await(const chunk of createReadStream(file)){size+=chunk.length;if(size>1024**3)throw Error('Setup exceeds limit');h.update(chunk);}

@@ -21,7 +21,17 @@ function Verify-Package([string]$file,[string]$purpose,[string]$version) {
   [byte[]]$signature = [Convert]::FromBase64String($envelope.signature)
   $key = [System.Security.Cryptography.RSA]::Create()
   try {
-    $key.ImportFromPem([IO.File]::ReadAllText((Join-Path $dir 'controller-public.pem')))
+    # RSAParameters avoids PowerShell binding to ReadOnlySpan<char> in ImportFromPem.
+    $jwk = Get-Content -LiteralPath (Join-Path $dir 'controller-public.json') -Raw | ConvertFrom-Json
+    if ($jwk.kty -ne 'RSA') { throw 'Invalid fixture key' }
+    function Decode-UrlBase64([string]$s) {
+      $s = $s.Replace('-','+').Replace('_','/')
+      return [Convert]::FromBase64String($s.PadRight($s.Length + ((4 - $s.Length % 4) % 4),'='))
+    }
+    $parameters = [System.Security.Cryptography.RSAParameters]::new()
+    $parameters.Modulus = [byte[]](Decode-UrlBase64 $jwk.n)
+    $parameters.Exponent = [byte[]](Decode-UrlBase64 $jwk.e)
+    $key.ImportParameters($parameters)
     if ($key.KeySize -lt 3072 -or !$key.VerifyData($payload,$signature,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pss)) { throw 'Invalid package signature' }
   } finally { $key.Dispose() }
   $m = [Text.Encoding]::UTF8.GetString($payload) | ConvertFrom-Json
