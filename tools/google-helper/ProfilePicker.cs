@@ -1,0 +1,202 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Forms;
+
+internal static partial class Program
+{
+    static readonly Color Bg=Color.FromArgb(21,24,24), Card=Color.FromArgb(37,43,41),
+        Green=Color.FromArgb(83,252,24), Muted=Color.FromArgb(169,182,174), White=Color.FromArgb(240,245,242);
+    static string PickerSetting(string root)=>Path.Combine(root,"wolf-picker-startup.txt");
+    static bool ShowPickerAtStartup(string root)
+    {
+        try {
+            var path=PickerSetting(root);
+            return !File.Exists(path) || new FileInfo(path).Length>16 ||
+                (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0 ||
+                File.ReadAllText(path).Trim()!="0";
+        } catch { return true; }
+    }
+    static void AtomicText(string path,string value)
+    {
+        var temp=path+"."+RandomValue()+".tmp";
+        try { File.WriteAllText(temp,value,new UTF8Encoding(false)); File.Move(temp,path,true); }
+        finally { File.Delete(temp); }
+    }
+    static string LocalName(string leaf)=>leaf=="Profile"?"Predvolený profil":leaf=="Profile-PTGamingSK"?"PTGamingSK":leaf["Profile-WOLF-".Length..];
+    sealed record PickerProfile(string Leaf,string Name,string GoogleName,string Avatar);
+    static List<PickerProfile> GetPickerProfiles(string root)
+    {
+        var list=new List<PickerProfile>();
+        foreach(var dir in Directory.EnumerateDirectories(root).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
+        {
+            var leaf=Path.GetFileName(dir);
+            if(!ExistingProfile(root,leaf)) continue;
+            string name="",avatar="";
+            try {
+                var file=Path.Combine(dir,"wolf-google-profile.json");
+                if(File.Exists(file) && new FileInfo(file).Length<=800000 && (File.GetAttributes(file)&FileAttributes.ReparsePoint)==0)
+                {
+                    using var data=JsonDocument.Parse(File.ReadAllText(file));
+                    var obj=data.RootElement;
+                    if(Field(obj,"provider")=="google")
+                    {
+                        name=new string(Field(obj,"name").Where(c=>!char.IsControl(c)).Take(100).ToArray());
+                        avatar=Field(obj,"avatar");
+                    }
+                }
+            } catch {}
+            list.Add(new(leaf,LocalName(leaf),name,avatar));
+        }
+        return list;
+    }
+    static Bitmap? ReadAvatar(string data)
+    {
+        try {
+            if(data.Length>700000) return null;
+            var comma=data.IndexOf(',');
+            if(comma<0 || data[..comma] is not ("data:image/jpeg;base64" or "data:image/png;base64" or "data:image/webp;base64")) return null;
+            var bytes=Convert.FromBase64String(data[(comma+1)..]);
+            if(bytes.Length>512*1024) return null;
+            using var stream=new MemoryStream(bytes,false);
+            using var img=Image.FromStream(stream,true,true);
+            if(img.Width<1 || img.Height<1 || img.Width>2048 || img.Height>2048) return null;
+            var bmp=new Bitmap(96,96,PixelFormat.Format32bppPArgb);
+            using var g=Graphics.FromImage(bmp);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            using var clip=new GraphicsPath();
+            clip.AddEllipse(0,0,96,96);g.SetClip(clip);
+            int side=Math.Min(img.Width,img.Height);
+            g.DrawImage(img,new Rectangle(0,0,96,96),new Rectangle((img.Width-side)/2,(img.Height-side)/2,side,side),GraphicsUnit.Pixel);
+            return bmp;
+        } catch { return null; }
+    }
+    static Bitmap? BrandImage()
+    {
+        try {
+            var path=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","wolf-home","wolf-mark.png"));
+            using var img=Image.FromFile(path);
+            return new Bitmap(img,96,96);
+        } catch { return null; }
+    }
+    static Label Caption(string text,float size,Color color,FontStyle style=FontStyle.Regular)=>new()
+    {Text=text,ForeColor=color,Font=new Font("Segoe UI",size,style),TextAlign=ContentAlignment.MiddleCenter,AutoEllipsis=true,Dock=DockStyle.Fill};
+    static Button ActionButton(string text)=>new()
+    {Text=text,FlatStyle=FlatStyle.Flat,BackColor=Card,ForeColor=White,Font=new Font("Segoe UI",10,FontStyle.Bold),Cursor=Cursors.Hand,AutoSize=true,Padding=new Padding(8,3,8,3)};
+    static Form BuildPicker(string root,Action<string> select)
+    {
+        var form=new Form{Text="WOLF Browser – Profily",StartPosition=FormStartPosition.CenterScreen,
+            ClientSize=new Size(960,620),MinimumSize=new Size(600,460),BackColor=Bg,ForeColor=White,
+            Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi,MaximizeBox=true};
+        try { form.Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"..","wolf.ico")); } catch {}
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(26,22,26,18),BackColor=Bg};
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,58));
+        var logo=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=BrandImage(),Margin=new Padding(0,5,0,5)};
+        logo.Disposed+=(_,_)=>logo.Image?.Dispose();
+        layout.Controls.Add(logo,0,0);
+        layout.Controls.Add(Caption("Kto používa WOLF Browser?",23,Green,FontStyle.Bold),0,1);
+        layout.Controls.Add(Caption("Vyber svoj profil. Každý profil má vlastné záložky, históriu a nastavenia.",11,Muted),0,2);
+        var cards=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,FlowDirection=FlowDirection.LeftToRight,Padding=new Padding(8,10,8,10),BackColor=Bg};
+        cards.Name="wolf-profile-cards";
+        bool chosen=false;
+        void Choose(string leaf)
+        {
+            if(chosen || !ExistingProfile(root,leaf)) return;
+            chosen=true;
+            try {
+                AtomicText(Path.Combine(root,"wolf-last-profile.txt"),leaf);
+                select(leaf);
+                form.Close();
+            } catch { chosen=false; MessageBox.Show(form,"Profil sa nepodarilo otvoriť.","WOLF Browser",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+        }
+        void AddCard(string title,string subtitle,Bitmap? image,Action click,string accessible)
+        {
+            var tile=new TableLayoutPanel{Width=174,Height=198,ColumnCount=1,RowCount=3,
+                Margin=new Padding(8),Padding=new Padding(10),BackColor=Card,Cursor=Cursors.Hand,
+                AccessibleName=accessible,AccessibleRole=AccessibleRole.Group};
+            tile.RowStyles.Add(new RowStyle(SizeType.Absolute,35));
+            tile.RowStyles.Add(new RowStyle(SizeType.Absolute,102));
+            tile.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var top=Caption(title,11,White,FontStyle.Bold);
+            var pic=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom,Image=image,Margin=new Padding(15,4,15,4)};
+            pic.Disposed+=(_,_)=>pic.Image?.Dispose();
+            var open=ActionButton(subtitle);open.Dock=DockStyle.Fill;open.AccessibleName=accessible;
+            open.FlatAppearance.BorderColor=Color.FromArgb(62,78,67);
+            open.AutoEllipsis=true;
+            open.Click+=(_,_)=>click();
+            foreach(Control c in new Control[]{tile,top,pic})c.Click+=(_,_)=>click();
+            tile.Controls.Add(top,0,0);tile.Controls.Add(pic,0,1);tile.Controls.Add(open,0,2);cards.Controls.Add(tile);
+        }
+        foreach(var profile in GetPickerProfiles(root))
+        {
+            var leaf=profile.Leaf;
+            AddCard(profile.Name,string.IsNullOrWhiteSpace(profile.GoogleName)?"Otvoriť profil":profile.GoogleName,
+                ReadAvatar(profile.Avatar)??BrandImage(),()=>Choose(leaf),"Otvoriť profil "+profile.Name);
+        }
+        AddCard("Pridať profil"," + Pridať",BrandImage(),()=>{
+            using var dialog=new Form{Text="Nový WOLF profil",StartPosition=FormStartPosition.CenterParent,
+                FormBorderStyle=FormBorderStyle.FixedDialog,ClientSize=new Size(350,150),MaximizeBox=false,MinimizeBox=false,BackColor=Bg,ForeColor=White};
+            var label=new Label{Text="Názov profilu",Left=16,Top=15,Width=310,ForeColor=White};
+            var input=new TextBox{Left=16,Top=43,Width=316,MaxLength=40};
+            var ok=ActionButton("Vytvoriť");ok.SetBounds(210,94,122,36);ok.DialogResult=DialogResult.OK;
+            dialog.Controls.AddRange(new Control[]{label,input,ok});dialog.AcceptButton=ok;
+            if(dialog.ShowDialog(form)!=DialogResult.OK)return;
+            var leaf="Profile-WOLF-"+input.Text.Trim();
+            if(!ValidLeaf(leaf)||Directory.Exists(Path.Combine(root,leaf))||File.Exists(Path.Combine(root,leaf)))
+            {MessageBox.Show(form,"Neplatný názov alebo profil už existuje.","WOLF Browser");return;}
+            try {Directory.CreateDirectory(Path.Combine(root,leaf));Choose(leaf);}
+            catch {MessageBox.Show(form,"Profil sa nepodarilo vytvoriť.","WOLF Browser");}
+        },"Pridať nový profil");
+        layout.Controls.Add(cards,0,3);
+        var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Padding=new Padding(8,12,8,0)};
+        var check=new CheckBox{Text="Zobraziť pri spustení",AutoSize=true,Checked=ShowPickerAtStartup(root),ForeColor=White,Name="wolf-picker-startup",Padding=new Padding(5)};
+        check.CheckedChanged+=(_,_)=>{
+            try {AtomicText(PickerSetting(root),check.Checked?"1":"0");}
+            catch {MessageBox.Show(form,"Nastavenie sa nepodarilo uložiť.","WOLF Browser");}
+        };
+        footer.Controls.Add(check);
+        layout.Controls.Add(footer,0,4);form.Controls.Add(layout);
+        return form;
+    }
+    static int RunPicker(string root)
+    {
+        Directory.CreateDirectory(root);
+        if(!Directory.Exists(Path.Combine(root,"Profile")))Directory.CreateDirectory(Path.Combine(root,"Profile"));
+        using var mutex=new Mutex(true,@"Local\WOLF-ProfilePicker-"+B64(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(root))),out var first);
+        if(!first)return 0;
+        int result=0;
+        var thread=new Thread(()=>{
+            try {
+                Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+                using var form=BuildPicker(root,leaf=>{if(LaunchBrowser(root,leaf)!=0)throw new InvalidOperationException();});
+                Application.Run(form);
+            } catch {result=4;}
+        });
+        thread.SetApartmentState(ApartmentState.STA);thread.Start();thread.Join();
+        return result;
+    }
+    static bool PickerSelfTest()
+    {
+        var root=Path.Combine(Path.GetTempPath(),"wolf-picker-test-"+RandomValue());
+        try {
+            Directory.CreateDirectory(Path.Combine(root,"Profile"));
+            Directory.CreateDirectory(Path.Combine(root,"Profile-WOLF-Example"));
+            Directory.CreateDirectory(Path.Combine(root,"unrelated"));
+            File.WriteAllText(Path.Combine(root,"Profile-WOLF-Example","wolf-google-profile.json"),"{\"provider\":\"google\",\"name\":\"Example account\",\"avatar\":\"\"}");
+            var profiles=GetPickerProfiles(root);
+            if(profiles.Count!=2||!profiles.Any(p=>p.GoogleName=="Example account")||!ShowPickerAtStartup(root))return false;
+            AtomicText(PickerSetting(root),"0");
+            if(ShowPickerAtStartup(root))return false;
+            AtomicText(PickerSetting(root),"1");
+            if(!ShowPickerAtStartup(root))return false;
+            return ReadAvatar("data:image/svg+xml;base64,AAAA")==null;
+        } finally {Directory.Delete(root,true);}
+    }
+}

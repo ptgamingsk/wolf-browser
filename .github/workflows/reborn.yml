@@ -39,6 +39,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process C:\wolf-google\wolf-google.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Google helper / profile launcher self-test failed' }
+          $p = Start-Process C:\wolf-google\wolf-google.exe -ArgumentList '--picker-self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Profile picker data and preferences self-test failed' }
       - name: Restore pinned Gecko Git objects
         id: gecko-cache
         uses: actions/cache/restore@v4

@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
-internal static class Program
+internal static partial class Program
 {
     static string RandomValue() => B64(RandomNumberGenerator.GetBytes(32));
     static string B64(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');
@@ -52,10 +52,11 @@ internal static class Program
         }
         return "Profile";
     }
-    static int LaunchBrowser(string root)
+    static int LaunchBrowser(string root, string? selected=null)
     {
         Directory.CreateDirectory(root);
-        var leaf=ChooseProfile(root);
+        var leaf=selected ?? ChooseProfile(root);
+        if(!ValidLeaf(leaf)) return 2;
         var profile=Path.Combine(root,leaf);
         if(!Directory.Exists(profile) && leaf=="Profile") Directory.CreateDirectory(profile);
         if(!ExistingProfile(root,leaf)) return 2;
@@ -102,7 +103,9 @@ internal static class Program
         try
         {
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
-            if(args.Length==1 && args[0]=="launch") return LaunchBrowser(root);
+            if(args.Length==1 && (args[0]=="launch" || args[0]=="picker"))
+                return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);
+            if(args.Length==1 && args[0]=="--picker-self-test") return PickerSelfTest() ? 0 : 1;
             if(args.Length==2 && args[0]=="--check-profile") return ChooseProfile(root)==args[1] ? 0 : 1;
             if(args.Length!=2 || (args[0]!="login" && args[0]!="disconnect")) return 2;
             var profile=Path.GetFullPath(args[1]);

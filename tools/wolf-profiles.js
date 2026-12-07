@@ -186,6 +186,21 @@ function initWolfProfileMenu() {
       add.setAttribute("label",tr("Pridať nový profil","Přidat nový profil","Add new profile"));
       add.addEventListener("command",addProfile);
       popup.append(add);
+      const picker=document.createXULElement("menuitem");
+      picker.id="wolf-profile-picker";
+      picker.setAttribute("label",tr("Vybrať profil…","Vybrat profil…","Choose profile…"));
+      picker.addEventListener("command",ev=>{
+        if (!ev.isTrusted) return;
+        try {
+          const helper=Services.dirsvc.get("XREExeF",Ci.nsIFile).parent;
+          helper.append("wolf-google");helper.append("wolf-google.exe");
+          const proc=Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+          proc.init(helper);proc.runwAsync(["picker"],1);
+        } catch (_) {
+          Services.prompt.alert(window,"WOLF Browser",tr("Výber profilov sa nepodarilo otvoriť.","Výběr profilů se nepodařilo otevřít.","Could not open profile picker."));
+        }
+      });
+      popup.append(picker);
       popup.append(document.createXULElement("menuseparator"));
       const login=document.createXULElement("menuitem");
       login.id="wolf-google-login";
