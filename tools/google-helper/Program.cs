@@ -76,8 +76,14 @@ internal static partial class Program
         var start=new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)!};
         start.ArgumentList.Add("-profile");
         start.ArgumentList.Add(profile);
-        using var process=Process.Start(start);
-        if(process==null) return 2;
+        // Coordinate all normal WOLF launches with the external installer.
+        // Hold the gate only until the browser has actually been started.
+        using(var launchGate=TryAcquireUpdateLaunchGate(root))
+        {
+            if(launchGate==null) return 12;
+            using var process=Process.Start(start);
+            if(process==null) return 2;
+        }
         StartNativeUpdateCheck(root);
         ShowUpdateNotice(root);
         return 0;
@@ -119,6 +125,7 @@ internal static partial class Program
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
             if(args.Length==1 && (args[0]=="launch" || args[0]=="picker"))
                 return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);
+            if(args.Length==1 && args[0]=="--update-launch-gate-test") { using var gate=TryAcquireUpdateLaunchGate(root); return gate==null?12:0; }
             if(args.Length==1 && args[0]=="--native-update-self-test") return await NativeUpdateSelfTest() ? 0 : 1;
             if(args.Length==1 && args[0]=="--native-update-check") return await NativeUpdateCheck(root);
             if(args.Length==1 && args[0]=="--update-notice-status") return ConsumeUpdateNotice(root,InstalledUpdateVersion()) ? 0 : 2;

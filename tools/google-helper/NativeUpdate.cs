@@ -136,18 +136,25 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             var dir=Path.Combine(root,"UpdateLab");Directory.CreateDirectory(dir);
             if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return 2;
             using var gate=new FileStream(Path.Combine(dir,"check.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-            // Do not repeatedly download until a future installer controller consumes the staged file.
-            if(Directory.EnumerateFiles(dir,"*.pending").Any())return 0;
             using var key=RSA.Create();key.ImportFromPem(NativeUpdatePublicKeyPem);
             using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            // Durable handoff: verify existing receipt and bytes before accepting pending state.
+            if(File.Exists(PendingReceipt(dir))){
+                await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+                return 0;
+            }
+            // Orphaned downloads cannot authorize an install. Leave them for reviewed cleanup.
+            if(Directory.EnumerateFiles(dir,"*.pending").Any())return 2;
             using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(30)};
             using var manifest=await NativeGet(http,NativeManifestUrl,ct.Token);
             var bytes=await NativeBounded(await manifest.Content.ReadAsStreamAsync(ct.Token),32768,ct.Token);
             var release=VerifyNativeManifest(bytes,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if(release==null)return 0;
             using var response=await NativeGet(http,release.Url,ct.Token);
-            await StageNative(await response.Content.ReadAsStreamAsync(ct.Token),release,dir,ct.Token);
-            // Deliberately never executes downloaded files. Native installer controller still gated.
+            var staged=await StageNative(await response.Content.ReadAsStreamAsync(ct.Token),release,dir,ct.Token);
+            try{WritePendingReceipt(dir,staged,bytes);}catch{File.Delete(staged);throw;}
+            await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
+            // Installation controller is not yet activated. Receipt is ready for its verification.
             return 0;
         }catch{return 2;}
     }
@@ -182,6 +189,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             var envelope=Envelope(sig);
             var release=VerifyNativeManifest(envelope,key,"0.3.0",now);
             if(release==null||VerifyNativeManifest(envelope,key,"0.3.1",now)!=null)return false;
+            if(!await HandoffSelfTest(root,key,envelope,release,bytes,now))return false;
             sig[0]^=1;try{VerifyNativeManifest(Envelope(sig),key,"0.3.0",now);return false;}catch(CryptographicException){}
             var path=await StageNative(new MemoryStream(bytes),release,root,CancellationToken.None);
             if(!File.ReadAllBytes(path).SequenceEqual(bytes))return false;

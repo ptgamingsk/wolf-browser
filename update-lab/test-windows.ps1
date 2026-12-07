@@ -130,3 +130,7 @@ if ($check.ExitCode -ne 0) { throw 'Automatic success receipt missing' }
 $check = Start-Process $installed -ArgumentList '--update-notice-status' -Wait -PassThru
 if ($check.ExitCode -ne 2) { throw 'Automatic success receipt repeated' }
 'Automatic CI controller: deferred installation, signed package verification, recovery and success notice passed.' | Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+$probe = Start-Process $installed -ArgumentList '--update-launch-gate-test' -Wait -PassThru
+if ($probe.ExitCode -ne 0) { throw 'Launch interlock was not released after update' }
+'Native launch gate blocked launch during controller transaction and released afterward.' | Out-File $env:GITHUB_STEP_SUMMARY -Append

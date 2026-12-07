@@ -71,6 +71,12 @@ try {
   if (Test-Path $notice) { throw 'Unconsumed update notice' }
   Phase 'waiting'
   Wait-Closed
+  # The same launcher gate is held throughout setup, health verification and rollback.
+  $launchGate = [IO.File]::Open((Join-Path $root 'wolf-update-launch.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+  Phase 'launch-locked'
+  # Prove a separate native launcher cannot acquire the gate while we hold it.
+  $probe = Start-Process 'C:\wolf-helper\wolf-google.exe' -ArgumentList '--update-launch-gate-test' -Wait -PassThru
+  if ($probe.ExitCode -ne 12) { throw 'Native launch interlock did not block' }
   if (Test-Path $versionFile) { throw 'Expected original 0.3.0 fixture' }
   Phase 'installing'
   try {
@@ -95,4 +101,4 @@ try {
   } finally { if (Test-Path $tmpNotice) { Remove-Item -LiteralPath $tmpNotice -Force } }
   Phase 'updated'
   exit 0
-} finally { $gate.Dispose() }
+} finally { if ($launchGate) { $launchGate.Dispose() }; $gate.Dispose() }
