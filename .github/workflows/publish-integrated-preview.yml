@@ -1,0 +1,60 @@
+name: Publish tested WOLF 0.4.0 preview
+on:
+  workflow_run:
+    workflows: ["WOLF Browser - unified integration 0.4.0"]
+    types: [completed]
+    branches: [wolf-integration-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-wolf-integrated-0-4-0-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.id == 47911816349 && github.event.workflow_run.head_sha == '3f4136c361d941477867603aa3b3b60ebe68ee7b')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ptgamingsk/wolf-browser
+      RUN_ID: '47911816349'
+      EXPECTED_SHA: '3f4136c361d941477867603aa3b3b60ebe68ee7b'
+      TAG: v0.4.0-integrated-preview
+    steps:
+      - name: Verify the exact successful build and download tested Setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$EXPECTED_SHA" '.status == "completed" and .conclusion == "success" and .head_sha == $sha and .head_branch == "wolf-integration-lab" and .head_repository.full_name == "ptgamingsk/wolf-browser"'
+          mkdir -p "$RUNNER_TEMP/wolf-release"
+          gh run download "$RUN_ID" --name WOLF-Browser-0.4.0-integrated-Setup-x64-experimental --dir "$RUNNER_TEMP/wolf-release"
+          cd "$RUNNER_TEMP/wolf-release"
+          # The privileged job never executes or extracts the installer itself.
+          test -f WOLF-Browser-Setup-x64.exe
+          test -f SHA256SUMS.txt
+          test "$(find . -type f | wc -l)" -eq 2
+          test "$(stat -c %s WOLF-Browser-Setup-x64.exe)" -gt 1000000
+          test "$(stat -c %s WOLF-Browser-Setup-x64.exe)" -lt 1073741824
+          expected="$(tr -d '\r' < SHA256SUMS.txt)"
+          [[ "$expected" =~ ^[0-9a-f]{64}[[:space:]]+WOLF-Browser-Setup-x64\.exe$ ]]
+          actual="$(sha256sum WOLF-Browser-Setup-x64.exe | cut -d' ' -f1)"
+          test "$actual" = "${expected:0:64}"
+          printf '%s  WOLF-Browser-Setup-x64.exe\n' "$actual" > SHA256SUMS.txt
+      - name: Publish explicitly experimental prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/wolf-release"
+          if gh release view "$TAG" --json tagName --jq .tagName >/dev/null 2>&1; then
+            echo "Release already exists; not replacing any published asset."
+            exit 0
+          fi
+          gh release create "$TAG" WOLF-Browser-Setup-x64.exe SHA256SUMS.txt \
+            --target "$EXPECTED_SHA" --prerelease --latest=false \
+            --title "WOLF Browser 0.4.0 — Integrated Preview" \
+            --notes "Experimental Windows 11 x64 build. Unified Gecko browser, native settings, disabled Update controller and disconnected WOLF Sync preview. Not a final or signed production release. Do not use real passwords or sensitive accounts. Automatic updates and cloud sync are not active. Tested build: https://github.com/ptgamingsk/wolf-browser/actions/runs/47911816349 . SHA256SUMS.txt verifies the published installer bytes."
