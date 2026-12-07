@@ -1,90 +1,134 @@
-/* WOLF REBORN: two local, isolated Gecko profiles. Chrome UI only. */
+/* WOLF local profiles. Only trusted browser chrome commands may launch them. */
 function initWolfProfileMenu() {
   const button = document.getElementById("wolf-profile-menu");
-  const defaultItem = document.getElementById("wolf-profile-default");
-  const creatorItem = document.getElementById("wolf-profile-creator");
-  if (!button || !defaultItem || !creatorItem) {
-    return;
-  }
+  const popup = document.getElementById("wolf-profile-popup");
+  const panel = document.getElementById("PanelUI-button");
+  const mainMenu = document.getElementById("PanelUI-menu-button");
+  if (!button || !popup || !panel || !mainMenu) return;
   try {
-    if (Services.appinfo.OS !== "WINNT" || PrivateBrowsingUtils.isWindowPrivate(window)) {
-      return;
-    }
+    if (Services.appinfo.OS !== "WINNT" || PrivateBrowsingUtils.isWindowPrivate(window)) return;
+    if (button.dataset.wolfInitialized === "true") return;
     const root = Services.dirsvc.get("LocalAppData", Ci.nsIFile);
     root.append("PTGamingSK");
     root.append("WOLF Reborn Lab");
-    const personal = root.clone();
-    personal.append("Profile");
-    const creator = root.clone();
-    creator.append("Profile-PTGamingSK");
     const current = Services.dirsvc.get("ProfD", Ci.nsIFile);
-    // Never open or change a profile outside the two WOLF lab directories.
-    if (!current.equals(personal) && !current.equals(creator)) {
-      return;
-    }
-    if (button.dataset.wolfInitialized === "true") {
-      return;
-    }
-    const isCreator = current.equals(creator);
     const language = Services.locale.appLocaleAsBCP47.split("-")[0];
-    const personalName = language === "cs" ? "Výchozí profil" : language === "en" ? "Default profile" : "Predvolený profil";
-    const title = isCreator ? "PTGamingSK" : personalName;
-    button.setAttribute("label", title);
-    button.setAttribute("tooltiptext", (language === "cs" ? "Přepnout profil: " : language === "en" ? "Switch profile: " : "Prepnúť profil: ") + title);
-    defaultItem.setAttribute("label", personalName);
-    creatorItem.setAttribute("label", "PTGamingSK");
-    (isCreator ? creatorItem : defaultItem).setAttribute("checked", "true");
-    (isCreator ? creatorItem : defaultItem).setAttribute("disabled", "true");
+    const tr = (sk,cs,en) => language === "cs" ? cs : language === "en" ? en : sk;
+    const standardName = tr("Predvolený profil","Výchozí profil","Default profile");
+    const prefix = "Profile-WOLF-";
+    const validName = name => /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u.test(name) && name.trim() === name;
+    function known(leaf) {
+      return leaf === "Profile" || leaf === "Profile-PTGamingSK" ||
+        (leaf.startsWith(prefix) && validName(leaf.slice(prefix.length)));
+    }
+    function nameFor(leaf) {
+      return leaf === "Profile" ? standardName : leaf === "Profile-PTGamingSK" ? "PTGamingSK" : leaf.slice(prefix.length);
+    }
+    function targetFor(leaf) {
+      if (!known(leaf)) throw new Error("Unknown profile");
+      const target = root.clone();
+      target.append(leaf);
+      if (target.exists() && (!target.isDirectory() || target.isSymlink())) throw new Error("Invalid profile directory");
+      return target;
+    }
+    if (!current.parent?.equals(root) || !known(current.leafName)) return;
+    const isCurrent = leaf => current.equals(targetFor(leaf));
     let launching = false;
-    function openProfile(target, ev) {
-      if (!ev.isTrusted || launching || current.equals(target)) {
-        return;
-      }
+    function launch(leaf, ev) {
+      if (!ev.isTrusted || launching || isCurrent(leaf)) return;
       launching = true;
       try {
-        if (!target.exists()) {
-          target.create(Ci.nsIFile.DIRECTORY_TYPE, 0o700);
-        }
-        if (!target.isDirectory()) {
-          throw new Error("Not a profile directory");
-        }
+        const target = targetFor(leaf);
+        if (!target.exists()) target.create(Ci.nsIFile.DIRECTORY_TYPE, 0o700);
         const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);
         const proc = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
         proc.init(exe);
-        // Gecko resolves the explicit profile before forwarding to an existing
-        // instance. Do not force a second process against a locked profile.
         const args = ["-profile", target.path, "-new-window", "about:newtab"];
         proc.runwAsync(args, args.length);
       } catch (error) {
         console.error("WOLF profile launch failed", error);
-        Services.prompt.alert(window, "WOLF Browser", language === "cs" ? "Profil se nepodařilo otevřít." : language === "en" ? "Could not open the profile." : "Profil sa nepodarilo otvoriť.");
+        Services.prompt.alert(window,"WOLF Browser",tr("Profil sa nepodarilo otvoriť.","Profil se nepodařilo otevřít.","Could not open profile."));
       } finally {
-        window.setTimeout(() => { launching = false; }, 1200);
+        window.setTimeout(()=>{launching=false;},1200);
       }
     }
-    defaultItem.addEventListener("command", ev => openProfile(personal, ev));
-    creatorItem.addEventListener("command", ev => openProfile(creator, ev));
-    button.dataset.wolfInitialized = "true";
-    button.hidden = false;
+    function addProfile(ev) {
+      if (!ev.isTrusted) return;
+      const result = {value:""};
+      if (!Services.prompt.prompt(window,"WOLF Browser",tr("Názov nového profilu (najviac 40 znakov)","Název nového profilu (nejvýše 40 znaků)","New profile name (up to 40 characters)"),result,null,{value:false})) return;
+      const name = result.value.trim();
+      if (!validName(name)) {
+        Services.prompt.alert(window,"WOLF Browser",tr("Použi písmená, čísla, medzery, pomlčky alebo podčiarkovníky.","Použij písmena, čísla, mezery, pomlčky nebo podtržítka.","Use letters, numbers, spaces, hyphens or underscores."));
+        return;
+      }
+      try {
+        const leaf = prefix+name;
+        const target = targetFor(leaf);
+        if (target.exists()) {
+          Services.prompt.alert(window,"WOLF Browser",tr("Profil už existuje.","Profil již existuje.","Profile already exists."));
+          return;
+        }
+        target.create(Ci.nsIFile.DIRECTORY_TYPE,0o700);
+        launch(leaf,ev);
+      } catch (error) {
+        console.error("WOLF profile creation failed",error);
+        Services.prompt.alert(window,"WOLF Browser",tr("Profil sa nepodarilo vytvoriť.","Profil se nepodařilo vytvořit.","Could not create profile."));
+      }
+    }
+    function render() {
+      const leaves = ["Profile","Profile-PTGamingSK"];
+      const entries = root.directoryEntries;
+      try {
+        while (entries.hasMoreElements()) {
+          const entry = entries.getNext().QueryInterface(Ci.nsIFile);
+          if (entry.leafName.startsWith(prefix) && known(entry.leafName) && entry.isDirectory() && !entry.isSymlink()) leaves.push(entry.leafName);
+        }
+      } finally { entries.close?.(); }
+      popup.replaceChildren();
+      for (const leaf of leaves) {
+        const item = document.createXULElement("menuitem");
+        item.id = leaf === "Profile" ? "wolf-profile-default" : leaf === "Profile-PTGamingSK" ? "wolf-profile-creator" : "wolf-profile-"+leaf.slice(prefix.length);
+        item.setAttribute("label",nameFor(leaf));
+        item.setAttribute("type","radio");
+        item.setAttribute("name","wolf-profiles");
+        if (isCurrent(leaf)) {
+          item.setAttribute("checked","true");
+          item.setAttribute("disabled","true");
+        }
+        item.addEventListener("command",ev=>launch(leaf,ev));
+        popup.append(item);
+      }
+      popup.append(document.createXULElement("menuseparator"));
+      const add = document.createXULElement("menuitem");
+      add.id="wolf-profile-add";
+      add.setAttribute("label",tr("Pridať nový profil","Přidat nový profil","Add new profile"));
+      add.addEventListener("command",addProfile);
+      popup.append(add);
+    }
+    const title = nameFor(current.leafName);
+    button.setAttribute("label",title);
+    button.setAttribute("tooltiptext",tr("WOLF profily: ","WOLF profily: ","WOLF profiles: ")+title);
+    button.setAttribute("aria-label",tr("WOLF profily: ","WOLF profily: ","WOLF profiles: ")+title);
+    // Keep inside the permanent app-menu toolbar item, outside customizable widgets.
+    panel.insertBefore(button,mainMenu);
+    render();
+    popup.addEventListener("popupshowing",render);
+    button.dataset.wolfInitialized="true";
+    button.hidden=false;
     button.removeAttribute("hidden");
-  } catch (error) {
-    console.error("WOLF profile menu initialization failed", error);
-  }
+    button.removeAttribute("collapsed");
+  } catch(error) { console.error("WOLF profile menu initialization failed",error); }
 }
-// Run after native toolbar restoration, which can move or hide widgets.
-(function scheduleWolfProfiles() {
-  const topic = "browser-delayed-startup-finished";
-  if (gBrowserInit.delayedStartupFinished) {
-    initWolfProfileMenu();
-    return;
-  }
-  function ready(subject) {
-    if (subject !== window) return;
-    Services.obs.removeObserver(ready, topic);
-    window.removeEventListener("unload", cleanup);
+(function scheduleWolfProfiles(){
+  const topic="browser-delayed-startup-finished";
+  function ready(subject){
+    if(subject!==window)return;
+    Services.obs.removeObserver(ready,topic);
+    window.removeEventListener("unload",cleanup);
     initWolfProfileMenu();
   }
-  function cleanup() { Services.obs.removeObserver(ready, topic); }
-  Services.obs.addObserver(ready, topic);
-  window.addEventListener("unload", cleanup, { once: true });
+  function cleanup(){Services.obs.removeObserver(ready,topic);}
+  if(gBrowserInit.delayedStartupFinished){initWolfProfileMenu();return;}
+  Services.obs.addObserver(ready,topic);
+  window.addEventListener("unload",cleanup,{once:true});
 })();

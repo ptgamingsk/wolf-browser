@@ -125,10 +125,12 @@ def check(exe, profile, expected_profile=None):
                        b.getBoundingClientRect().height>0, label:b?.getAttribute('label'),
                        selected: c?.getAttribute('checked')==='true' ? 'creator' :
                          d?.getAttribute('checked')==='true' ? 'default' : '',
-                       choices:!!d && !!c};""",
+                       choices:!!d && !!c && !!document.getElementById('wolf-profile-add'),
+                       anchored:b?.parentElement?.id==='PanelUI-button',
+                       onScreen:!!b && b.getBoundingClientRect().right<=innerWidth && b.getBoundingClientRect().left>=0};""",
                     "args": [], "newSandbox": True, "sandbox": "default"})
                 v = data.get("value", {})
-                if v.get("visible") and v.get("choices") and v.get("selected") == expected_profile:
+                if v.get("visible") and v.get("choices") and v.get("anchored") and v.get("onScreen") and v.get("selected") == expected_profile:
                     print("WOLF profile selector:", v, flush=True)
                     break
                 if time.monotonic() >= deadline:

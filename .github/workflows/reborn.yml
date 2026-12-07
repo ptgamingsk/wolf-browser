@@ -57,7 +57,7 @@ jobs:
               # Recreate the index to materialize a fresh checkout.
               $index = Join-Path $gitDir 'index'
               if (Test-Path $index) { Remove-Item -LiteralPath $index -Force }
-              git -C $source checkout --force --detach $revision
+              git -C $source -c core.fscache=true -c checkout.workers=4 checkout --force --detach $revision
               $reused = $LASTEXITCODE -eq 0
             }
             if (!$reused) {
@@ -72,7 +72,7 @@ jobs:
             if ($LASTEXITCODE) { throw 'remote setup failed' }
             git -C $source fetch --depth=50 --filter=blob:none origin $revision
             if ($LASTEXITCODE) { throw 'Upstream fetch failed' }
-            git -C $source checkout --detach FETCH_HEAD
+            git -C $source -c core.fscache=true -c checkout.workers=4 checkout --detach FETCH_HEAD
             if ($LASTEXITCODE) { throw 'Upstream checkout failed' }
           }
           $rev = git -C $source rev-parse HEAD

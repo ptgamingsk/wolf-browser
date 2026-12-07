@@ -24,6 +24,8 @@ class ProfilePatchTest(unittest.TestCase):
             self.assertEqual(css.read_text().count("/* WOLF local profile selector */"), 1)
             self.assertIn("Profile-PTGamingSK", main.read_text())
             self.assertIn('if (!ev.isTrusted', main.read_text())
+            self.assertIn("panel.insertBefore(button,mainMenu)", main.read_text())
+            self.assertIn("wolf-profile-add", main.read_text())
     def test_bad_anchor(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
