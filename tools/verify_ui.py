@@ -29,6 +29,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
+    print(f"Starting UI test: profile={profile.name}, locale={locale or expected_locale}, port={port}", flush=True)
     # This isolated CI profile is never packaged or distributed.
     (profile / "user.js").write_text(
         f'user_pref("marionette.port", {port});\n'
@@ -196,6 +197,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
         p.wait(timeout=45)
         if p.returncode != 0:
             raise RuntimeError(f"Browser did not exit cleanly: {p.returncode}")
+        print(f"UI test passed and browser closed: {profile.name}", flush=True)
     finally:
         if stream is not None:
             stream.close()
