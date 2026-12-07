@@ -201,21 +201,26 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = (Resolve-Path 'installer-output\WOLF-Browser-Setup-x64.exe').Path
+          $shell = New-Object -ComObject WScript.Shell
+          $programs = $shell.SpecialFolders.Item('Programs')
           foreach ($language in @('slovak','czech')) {
+            # Simulate the shortcut left by WOLF 0.1.6.
+            $oldLink = Join-Path $programs 'WOLF Browser - PTGamingSK.lnk'
+            $legacy = $shell.CreateShortcut($oldLink)
+            $legacy.TargetPath = $setup
+            $legacy.Save()
+            if (!(Test-Path $oldLink)) { throw 'Legacy shortcut fixture missing' }
             $dest = Join-Path $env:RUNNER_TEMP "wolf-installed-$language"
             $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/LANG=$language"),('/DIR="' + $dest + '"'),'/TASKS=""') -PassThru
             if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Setup test timed out' }
             if ($p.ExitCode -ne 0) { throw "Setup failed: $language $($p.ExitCode)" }
             $exe = Join-Path $dest 'firefox.exe'
             if (!(Test-Path $exe)) { throw 'Installed executable missing' }
-            $shell = New-Object -ComObject WScript.Shell
-            $programs = $shell.SpecialFolders.Item('Programs')
-            foreach ($shortcut in @('WOLF Browser.lnk','WOLF Browser - PTGamingSK.lnk')) {
-              $linkPath = Join-Path $programs $shortcut
-              if (!(Test-Path $linkPath)) { throw "Missing renamed shortcut: $shortcut" }
-              $link = $shell.CreateShortcut($linkPath)
-              if ($link.TargetPath -ne $exe) { throw "Incorrect shortcut target: $shortcut" }
-            }
+            $linkPath = Join-Path $programs 'WOLF Browser.lnk'
+            if (!(Test-Path $linkPath)) { throw 'Main WOLF shortcut missing' }
+            $link = $shell.CreateShortcut($linkPath)
+            if ($link.TargetPath -ne $exe) { throw 'Incorrect main shortcut target' }
+            if (Test-Path $oldLink) { throw 'Legacy PTGamingSK shortcut was not removed' }
             if (!(Test-Path (Join-Path $dest 'wolf.ico'))) { throw 'WOLF icon missing' }
             foreach ($asset in @('index.html','style.css','wolf.ico')) {
               if (!(Test-Path (Join-Path $dest "wolf-home\$asset"))) { throw "Homepage asset missing: $asset" }

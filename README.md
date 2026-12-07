@@ -53,3 +53,7 @@ Zostavenie ukladá samostatne čisté Git objekty pripnutej Gecko revízie a sti
 ## 0.1.6 – migrácia domovskej stránky a oprava profilového menu
 
 Setup nastaví Gecko príznak InvalidateCaches v existujúcom compatibility.ini oboch WOLF profilov, aby sa pri ďalšom spustení obnovili štartovacie cache aj pri rovnakom upstream BuildID. Neodstraňuje heslá, záložky ani históriu. Staré presné lokálne WOLF homepage URL sa pri spustení vráti na predvolenú about:home, vlastná alebo uzamknutá stránka zostane. Profilové menu je mimo prispôsobiteľného cieľa panela a inicializuje sa po browser-delayed-startup-finished. CI kontroluje viditeľnosť a označenie oboch profilov v skutočnom nainštalovanom prehliadači, nie však samotné interaktívne prepnutie okna. Pred inštaláciou zatvorte všetky okná WOLF. Nové logo sa nemení.
+
+## 0.1.7 – jeden hlavný odkaz v ponuke Štart
+
+Setup už vytvára iba hlavný odkaz WOLF Browser (predvolený profil) a voliteľný odkaz na ploche. Pri aktualizácii odstráni presne starý odkaz WOLF Browser - PTGamingSK.lnk z používateľskej ponuky Štart. Oba existujúce profilové priečinky, AppId a profilové menu zostávajú nezmenené. CI simuluje starý odkaz, kontroluje jeho odstránenie, cieľ hlavného odkazu a naďalej testuje obidva profily a viditeľnosť prepínača. Interaktívne prepínanie na používateľovom PC ešte treba potvrdiť. Samostatný odkaz súkromného prehliadania spravovaný Gecko sa touto zmenou nerieši. Pridávanie ďalších profilov nie je súčasťou tejto verzie.
