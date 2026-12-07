@@ -1,6 +1,7 @@
 """Test the actual packaged about:newtab DOM using local-only Marionette in CI."""
 import argparse
 import json
+import os
 import socket
 import subprocess
 import time
@@ -30,8 +31,13 @@ def check(exe, profile):
         'user_pref("browser.aboutwelcome.enabled", false);\n'
         'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
         encoding="utf-8")
+    # The pinned Gecko revision permits privileged about-page automation only
+    # with this explicit environment flag. Scope it to the disposable test
+    # browser process; never set it globally or in installed preferences.
+    env = os.environ.copy()
+    env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
     p = subprocess.Popen([str(exe), "-headless", "-new-instance", "-profile", str(profile),
-                          "--marionette", "about:blank"])
+                          "--marionette", "about:blank"], env=env)
     sock = None
     try:
         until = time.monotonic() + 90
