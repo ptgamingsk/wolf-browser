@@ -4,7 +4,7 @@ $dist = 'C:\wolf-gecko\obj-wolf\dist\firefox'
 dotnet publish tools/google-helper/WolfGoogle.csproj -c Release -r win-x64 --self-contained true -o C:\wolf-helper
 if ($LASTEXITCODE) { throw 'Native helper build failed' }
 $helper = 'C:\wolf-helper\wolf-google.exe'
-foreach ($arg in @('--self-test','--picker-self-test')) {
+foreach ($arg in @('--self-test','--picker-self-test','--native-update-self-test')) {
   $p = Start-Process $helper -ArgumentList $arg -Wait -PassThru
   if ($p.ExitCode -ne 0) { throw "Native helper test failed: $arg" }
 }
@@ -35,6 +35,9 @@ function Smoke($name) {
   if (!$p.WaitForExit(90000) -or $p.ExitCode -ne 0 -or !(Test-Path $shot)) { throw "Gecko smoke test failed: $name" }
 }
 Smoke 'before-update'
+$oldExeHash = (Get-FileHash $exe).Hash
+$oldHelperHash = (Get-FileHash (Join-Path $dest 'wolf-google\wolf-google.exe')).Hash
+$baselineHash = (Get-FileHash $base -Algorithm SHA256).Hash
 $sentinel = Join-Path $profile 'wolf-test-preserve.txt'
 Set-Content $sentinel 'synthetic profile data' -Encoding utf8
 $prefs = Join-Path $profile 'prefs.js'
@@ -65,4 +68,26 @@ if ((Get-Content (Join-Path $dest 'wolf-update-version.txt') -Raw).Trim() -ne '0
 $check = Start-Process (Join-Path $dest 'wolf-google\wolf-google.exe') -ArgumentList '--update-status' -Wait -PassThru
 if ($check.ExitCode -ne 0) { throw 'Installed update helper failed' }
 Smoke 'after-update'
+# Notice is written only after successful health check, by CI controller.
+$notice = Join-Path $root 'wolf-update-notice.txt'
+Set-Content $notice '0.3.1' -NoNewline -Encoding utf8
+$installed = Join-Path $dest 'wolf-google\wolf-google.exe'
+$check = Start-Process $installed -ArgumentList '--update-notice-status' -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw 'Success notification receipt rejected' }
+$check = Start-Process $installed -ArgumentList '--update-notice-status' -Wait -PassThru
+if ($check.ExitCode -ne 2) { throw 'Success notice repeated' }
+# Exercise a real recovery after a deliberately failed synthetic health gate.
+# Reinstall the original pinned Setup, not an arbitrary downloaded older version.
+$rollbackPrefs = (Get-FileHash $prefs).Hash
+$check = Start-Process $helper -ArgumentList '--update-preflight' -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw 'Rollback preflight blocked' }
+if ((Get-FileHash $base -Algorithm SHA256).Hash -ne $baselineHash) { throw 'Baseline Setup changed' }
+$p = Start-Process $base -ArgumentList $setupArgs -Wait -PassThru
+if ($p.ExitCode -ne 0) { throw 'Real baseline recovery failed' }
+# The original 0.3.0 installer predates the new marker.
+Remove-Item (Join-Path $dest 'wolf-update-version.txt') -Force
+if ((Get-FileHash $exe).Hash -ne $oldExeHash -or (Get-FileHash $installed).Hash -ne $oldHelperHash) { throw 'Original binaries were not restored' }
+if ((Get-FileHash $prefs).Hash -ne $rollbackPrefs -or (Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data') { throw 'Rollback altered profile' }
+Smoke 'after-rollback'
+'Original Windows binaries restored and browser restarted successfully.' | Out-File $env:GITHUB_STEP_SUMMARY -Append
 'Real installer integration passed on disposable runner; no production release.' | Out-File $env:GITHUB_STEP_SUMMARY -Append

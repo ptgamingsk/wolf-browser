@@ -77,7 +77,10 @@ internal static partial class Program
         start.ArgumentList.Add("-profile");
         start.ArgumentList.Add(profile);
         using var process=Process.Start(start);
-        return process==null ? 2 : 0;
+        if(process==null) return 2;
+        StartNativeUpdateCheck(root);
+        ShowUpdateNotice(root);
+        return 0;
     }
     static bool ProfileSelfTest()
     {
@@ -116,6 +119,9 @@ internal static partial class Program
             var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
             if(args.Length==1 && (args[0]=="launch" || args[0]=="picker"))
                 return args[0]=="picker" || ShowPickerAtStartup(root) ? RunPicker(root) : LaunchBrowser(root);
+            if(args.Length==1 && args[0]=="--native-update-self-test") return await NativeUpdateSelfTest() ? 0 : 1;
+            if(args.Length==1 && args[0]=="--native-update-check") return await NativeUpdateCheck(root);
+            if(args.Length==1 && args[0]=="--update-notice-status") return ConsumeUpdateNotice(root,InstalledUpdateVersion()) ? 0 : 2;
             if(args.Length==1 && args[0]=="--update-preflight") return UpdatePreflight();
             if(args.Length==1 && args[0]=="--update-status") return UpdateStatus();
             if(args.Length==1 && args[0]=="--picker-self-test") return PickerSelfTest() ? 0 : 1;
