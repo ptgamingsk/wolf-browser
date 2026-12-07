@@ -91,3 +91,42 @@ if ((Get-FileHash $prefs).Hash -ne $rollbackPrefs -or (Get-Content $sentinel -Ra
 Smoke 'after-rollback'
 'Original Windows binaries restored and browser restarted successfully.' | Out-File $env:GITHUB_STEP_SUMMARY -Append
 'Real installer integration passed on disposable runner; no production release.' | Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+# Stage 5: automatic CI controller, waiting without killing a browser itself.
+$verifiedDir = Join-Path $env:RUNNER_TEMP 'wolf-verified'
+node update-lab/sign-controller-fixture.mjs $base $verified $verifiedDir
+if ($LASTEXITCODE) { throw 'Controller fixture signing failed' }
+$phase = Join-Path $verifiedDir 'controller-phase.txt'
+$controller = (Resolve-Path update-lab/controller-ci.ps1).Path
+function Start-Controller([bool]$fail) {
+  $a = @('-NoProfile','-NonInteractive','-File',('"'+$controller+'"'))
+  if ($fail) { $a += '-FailHealth' }
+  return Start-Process pwsh -ArgumentList $a -PassThru
+}
+$running = Start-Process $exe -ArgumentList @('-headless','-no-remote','-profile',('"'+$profile+'"'),'about:blank') -PassThru
+$worker = $null
+try {
+  Start-Sleep -Seconds 3
+  if ($running.HasExited) { throw 'Controller fixture browser failed to remain open' }
+  $worker = Start-Controller $true
+  for ($i=0; $i -lt 60 -and !(Test-Path $phase) -and !$worker.HasExited; $i++) { Start-Sleep -Seconds 1 }
+  if (!(Test-Path $phase) -or (Get-Content $phase -Raw).Trim() -ne 'waiting' -or $worker.HasExited -or (Test-Path (Join-Path $dest 'wolf-update-version.txt'))) { throw 'Controller did not defer while browser was running' }
+  Start-Sleep -Seconds 2
+  if ((Get-Content $phase -Raw).Trim() -ne 'waiting') { throw 'Controller applied too early' }
+} finally {
+  # Only the test harness closes the synthetic browser; controller waits for exit.
+  if (!$running.HasExited) { Stop-Process -Id $running.Id -Force; $running.WaitForExit() }
+  Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+if (!$worker -or !$worker.WaitForExit(600000) -or $worker.ExitCode -ne 20 -or (Get-Content $phase -Raw).Trim() -ne 'rolled-back') { throw 'Automatic rollback did not complete' }
+if ((Get-FileHash $exe).Hash -ne $oldExeHash -or (Get-FileHash $installed).Hash -ne $oldHelperHash -or (Test-Path $notice)) { throw 'Automatic rollback did not restore original binary or incorrectly reported success' }
+if ((Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data') { throw 'Profile missing after rollback' }
+$beforeAuto = (Get-FileHash $prefs).Hash
+$worker = Start-Controller $false
+if (!$worker.WaitForExit(600000) -or $worker.ExitCode -ne 0 -or (Get-Content $phase -Raw).Trim() -ne 'updated') { throw 'Automatic update failed' }
+if ((Get-FileHash $prefs).Hash -ne $beforeAuto -or (Get-Content $sentinel -Raw).Trim() -ne 'synthetic profile data') { throw 'Automatic update changed profile data' }
+$check = Start-Process $installed -ArgumentList '--update-notice-status' -Wait -PassThru
+if ($check.ExitCode -ne 0) { throw 'Automatic success receipt missing' }
+$check = Start-Process $installed -ArgumentList '--update-notice-status' -Wait -PassThru
+if ($check.ExitCode -ne 2) { throw 'Automatic success receipt repeated' }
+'Automatic CI controller: deferred installation, signed package verification, recovery and success notice passed.' | Out-File $env:GITHUB_STEP_SUMMARY -Append

@@ -2,7 +2,7 @@ name: WOLF Update - Windows installer integration lab
 on:
   push:
     branches: [wolf-update-lab]
-    paths: ['tools/google-helper/**', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', '.github/workflows/update-windows-lab.yml']
+    paths: ['tools/google-helper/**', 'installer/WolfReborn.iss', 'update-lab/stage-real-setup.mjs', 'update-lab/test-windows.ps1', 'update-lab/controller-ci.ps1', 'update-lab/sign-controller-fixture.mjs', '.github/workflows/update-windows-lab.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ permissions:
 jobs:
   integration:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

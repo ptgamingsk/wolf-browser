@@ -1,0 +1,7 @@
+# Production signing gate — owner action required
+
+Do not publish the CI-only controller or its ephemeral public key. The native worker uses a different, production-oriented RSA-PSS manifest and has an intentionally empty pinned key. No secret is needed for routine tests.
+
+On your own offline/trusted Windows machine, install Node.js 24 and generate a private key locally with OpenSSL using an interactive passphrase: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -aes-256-cbc -out wolf-update-private.pem`, then `openssl pkey -in wolf-update-private.pem -pubout -out wolf-update-public.pem`. The current sign-native.mjs does not accept encrypted keys; complete a secure local passphrase input path before signing. Store the generated private PEM offline, preferably encrypted at rest. Never upload it to GitHub, paste it into chat or put it in a repository or CI secret. Only the public PEM is to be reviewed and pinned in NativeUpdate.cs. A production controller, guarded process shutdown/restart coordination, durable rollback journal, signed backup retention, release channel and key rotation/revocation must be reviewed before activation. An RSA manifest signature is not Windows Authenticode or a Microsoft trusted publisher certificate.
+
+After review, use sign-native.mjs offline to sign exact tested release Setup bytes. Publish the exact asset and matching wolf-update-native.json only after verifying the release. Test first with a separate distribution channel. 
