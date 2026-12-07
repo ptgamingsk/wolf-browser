@@ -11,7 +11,7 @@ foreach ($arg in @('--self-test','--picker-self-test')) {
 Remove-Item (Join-Path $dist 'wolf-google') -Recurse -Force
 Copy-Item C:\wolf-helper (Join-Path $dist 'wolf-google') -Recurse
 New-Item -ItemType Directory -Force branding | Out-Null
-Copy-Item (Join-Path $dist 'wolf.ico') branding/wolf.ico -Force
+Copy-Item (Join-Path $dist 'wolf-home\wolf.ico') branding/wolf.ico -Force
 $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 if (!(Test-Path $iscc)) {
   choco install innosetup -y --no-progress
@@ -48,6 +48,7 @@ try {
   # Disposable runner cleanup only; actual helper never terminates processes.
   if (!$running.HasExited) { Stop-Process -Id $running.Id -Force; $running.WaitForExit() }
   Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force
+  for ($i=0; $i -lt 30 -and (Get-Process firefox -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
 }
 $before = (Get-FileHash $prefs).Hash
 $check = Start-Process $helper -ArgumentList '--update-preflight' -Wait -PassThru
