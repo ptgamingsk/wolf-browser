@@ -83,10 +83,14 @@ async function bounded(res,max) {
     return Buffer.concat(chunks,size);
   } finally { await reader.cancel().catch(()=>{}); }
 }
-export async function checkForUpdate({publicKey,currentVersion,fetcher=fetch,now=Date.now()}) {
+export async function fetchSignedUpdate({publicKey,currentVersion,fetcher=fetch,now=Date.now()}) {
   const res=await request(MANIFEST_URL,fetcher,AbortSignal.timeout(30000));
   const envelope=JSON.parse((await bounded(res,MAX_MANIFEST)).toString('utf8'));
-  return verifyManifest(envelope,publicKey,currentVersion,now);
+  const release=verifyManifest(envelope,publicKey,currentVersion,now);
+  return release ? {envelope,release} : null;
+}
+export async function checkForUpdate(options) {
+  return (await fetchSignedUpdate(options))?.release ?? null;
 }
 // Verify signature again before downloading. Only create a unique .pending file;
 // never execute it or overwrite an installed file. Caller must supply a private lab directory.
