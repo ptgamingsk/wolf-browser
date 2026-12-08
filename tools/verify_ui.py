@@ -160,7 +160,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                     group:!!group && group.getBoundingClientRect().height>0,
                     status:!!group?.querySelector('[data-l10n-id="wolf-sync-connection"]'),
                     scope:!!group?.querySelector('[data-l10n-id="wolf-sync-scope"]'),
-                    sync:!!group?.querySelector('[data-l10n-id="wolf-cloud-sync"]')};""")
+                    delete:!!group?.querySelector('[data-l10n-id="wolf-cloud-delete"]'),last:!!group?.querySelector('[data-l10n-id="wolf-sync-never"]'),sync:!!group?.querySelector('[data-l10n-id="wolf-cloud-sync"]')};""")
             if all(state.values()):
                 print("WOLF Sync settings preview:",state,flush=True)
                 break
@@ -176,7 +176,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                 const group=pane?.querySelector('setting-group[groupid="wolfAccountStatus"]');
                 return {nav:!!nav && !nav.hidden, pane:!!pane && !pane.hidden && pane.getBoundingClientRect().height>0,
                     status:!!group?.querySelector('[data-l10n-id="wolf-cloud-configured"]'),
-                    signin:!!group?.querySelector('[data-l10n-id="wolf-account-signin"]'),
+                    live:!!group?.querySelector('[data-l10n-id="wolf-account-live-out"]'),signin:!!group?.querySelector('[data-l10n-id="wolf-account-signin"]'),
                     register:!!group?.querySelector('[data-l10n-id="wolf-account-register"]'),
                     reset:!!group?.querySelector('[data-l10n-id="wolf-account-reset"]')};""")
             if all(account.values()):

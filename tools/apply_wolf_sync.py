@@ -30,6 +30,8 @@ PANE = '''
     module: "chrome://browser/content/preferences/config/wolf-sync.mjs",
   },
 '''
+LEGACY_LABEL = 'data-l10n-id="pane-account-sync-title2"'
+LEGACY_WOLF_LABEL = 'data-l10n-id="wolf-legacy-mozilla"'
 JAR_ANCHOR = "   content/browser/preferences/config/account-sync.mjs"
 JAR = "   content/browser/preferences/config/wolf-sync.mjs                  (config/wolf-sync.mjs)\n   content/browser/preferences/config/wolf-cloud-core.mjs            (config/wolf-cloud-core.mjs)\n   content/browser/preferences/config/wolf-cloud-config.mjs          (config/wolf-cloud-config.mjs)\n"
 CLOUD = Path(__file__).resolve().parents[1] / "wolf-cloud"
@@ -48,17 +50,30 @@ LOCALES = {
 }
 
 ACCOUNT = {
- "en-US": ["Account", "Cloud not configured", "No requests or credentials accepted until the cloud is connected.", "Cloud configured", "Test accounts only. Cloud stores account details and encrypted bookmarks. Self-service deletion is not available; contact the project maintainer. Never enter sensitive data.", "Sign in", "Create account", "Account status", "Resend verification email", "Reset password", "Sign out", "Prepare WOLF Sync folder", "Sync bookmarks now"],
- "sk": ["Účet", "Cloud nie je pripojený", "Kým cloud nepripojíme, neprijíma sa žiadne prihlásenie.", "Cloud nakonfigurovaný", "Len testovacie účty. Cloud uchováva údaje účtu a šifrované záložky. Samoobslužné vymazanie zatiaľ nie je dostupné; kontaktuj správcu projektu. Nepoužívaj citlivé údaje.", "Prihlásiť sa", "Vytvoriť účet", "Stav účtu", "Znova odoslať overovací e-mail", "Obnoviť heslo", "Odhlásiť sa", "Pripraviť priečinok WOLF Sync", "Synchronizovať záložky teraz"],
- "cs": ["Účet", "Cloud není připojen", "Přihlášení není dostupné, dokud nepřipojíme cloud.", "Cloud nakonfigurován", "Pouze testovací účty. Cloud uchovává údaje účtu a šifrované záložky. Samoobslužné smazání zatím není dostupné; kontaktuj správce projektu. Nepoužívej citlivé údaje.", "Přihlásit se", "Vytvořit účet", "Stav účtu", "Znovu odeslat ověřovací e-mail", "Obnovit heslo", "Odhlásit se", "Připravit složku WOLF Sync", "Synchronizovat záložky nyní"],
+ "en-US": ["Account", "Cloud not configured", "No requests or credentials accepted until the cloud is connected.", "Cloud configured", "Test accounts only. Cloud stores account details and encrypted bookmarks. Cloud copy deletion requires updated server rules; full account deletion still requires the maintainer. Never enter sensitive data.", "Sign in", "Create account", "Account status", "Resend verification email", "Reset password", "Sign out", "Prepare WOLF Sync folder", "Sync bookmarks now"],
+ "sk": ["Účet", "Cloud nie je pripojený", "Kým cloud nepripojíme, neprijíma sa žiadne prihlásenie.", "Cloud nakonfigurovaný", "Len testovacie účty. Cloud uchováva údaje účtu a šifrované záložky. Vymazanie cloudovej kópie vyžaduje nové pravidlá servera; úplné vymazanie účtu rieši správca. Nepoužívaj citlivé údaje.", "Prihlásiť sa", "Vytvoriť účet", "Stav účtu", "Znova odoslať overovací e-mail", "Obnoviť heslo", "Odhlásiť sa", "Pripraviť priečinok WOLF Sync", "Synchronizovať záložky teraz"],
+ "cs": ["Účet", "Cloud není připojen", "Přihlášení není dostupné, dokud nepřipojíme cloud.", "Cloud nakonfigurován", "Pouze testovací účty. Cloud uchovává údaje účtu a šifrované záložky. Smazání cloudové kopie vyžaduje nová pravidla serveru; úplné smazání účtu řeší správce. Nepoužívej citlivé údaje.", "Přihlásit se", "Vytvořit účet", "Stav účtu", "Znovu odeslat ověřovací e-mail", "Obnovit heslo", "Odhlásit se", "Připravit složku WOLF Sync", "Synchronizovat záložky nyní"],
+}
+EXTRA = {
+ "en-US": ("Mozilla account (legacy)", "Signed in: { $email }", "Email not verified: { $email }", "Not signed in", "Last successful sync: { $date }", "No successful sync yet", "Delete cloud bookmark copy"),
+ "sk": ("Účet Mozilla (pôvodný)", "Prihlásený účet: { $email }", "Neoverený e-mail: { $email }", "Neprihlásený", "Posledná úspešná synchronizácia: { $date }", "Zatiaľ bez úspešnej synchronizácie", "Vymazať cloudovú kópiu záložiek"),
+ "cs": ("Účet Mozilla (původní)", "Přihlášený účet: { $email }", "Neověřený e-mail: { $email }", "Nepřihlášen", "Poslední úspěšná synchronizace: { $date }", "Zatím bez úspěšné synchronizace", "Smazat cloudovou kopii záložek"),
 }
 def account_translations(locale):
     group, off, off_desc, on, on_desc, *buttons = ACCOUNT[locale]
+    legacy, verified, unverified, out, last, never, delete = EXTRA[locale]
     ids = ["wolf-account-signin", "wolf-account-register", "wolf-account-status",
            "wolf-account-verify", "wolf-account-reset", "wolf-account-signout",
            "wolf-cloud-folder", "wolf-cloud-sync"]
     return (
-        "\nwolf-account-nav = WOLF Account\n    .title = WOLF Account\n"
+        f"\nwolf-legacy-mozilla = {legacy}\n    .title = {legacy}\n"
+        f"wolf-account-live-verified =\n    .label = {verified}\n"
+        f"wolf-account-live-unverified =\n    .label = {unverified}\n"
+        f"wolf-account-live-out =\n    .label = {out}\n"
+        f"wolf-sync-last =\n    .label = {last}\n"
+        f"wolf-sync-never =\n    .label = {never}\n"
+        f"wolf-cloud-delete =\n    .label = {delete}\n"
+        "wolf-account-nav = WOLF Account\n    .title = WOLF Account\n"
         "wolf-account-heading =\n    .heading = WOLF Account\n"
         f"wolf-account-group =\n    .label = {group}\n"
         f"wolf-cloud-unconfigured =\n    .label = {off}\n    .description = {off_desc}\n"
@@ -103,6 +118,10 @@ def apply(source, l10n):
     # Prepare and validate everything before modifying the checkout.
     output = {p: insert(p.read_text(encoding="utf-8"), a, v)
               for p, (a, v) in paths.items()}
+    nav=base / "preferences.xhtml"
+    if LEGACY_WOLF_LABEL not in output[nav]:
+        if output[nav].count(LEGACY_LABEL)!=1: raise RuntimeError("Unexpected Mozilla navigation")
+        output[nav]=output[nav].replace(LEGACY_LABEL,LEGACY_WOLF_LABEL,1)
     for locale in LOCALES:
         p = (source / "browser/locales/en-US/browser/preferences/preferences.ftl"
              if locale == "en-US" else

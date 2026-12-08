@@ -94,9 +94,9 @@ LOCALES = {
  "en-US": ["WOLF Settings", "Performance and memory", "Unload tabs when memory is low", "Warm up tabs for faster switching", "Native browser tools", "Unload tabs", "Memory and processes", "Password manager", "Downloads", "Website translation settings", "Download settings"],
 }
 UPDATE_LABELS = {
- "sk": ("Verzia WOLF Browser 0.4.8", "Experimentálna verzia. Aktualizácie WOLF sú nezávislé od verzie jadra Gecko.", "Skontrolovať aktualizácie WOLF"),
- "cs": ("Verze WOLF Browser 0.4.8", "Experimentální verze. Aktualizace WOLF jsou nezávislé na verzi jádra Gecko.", "Zkontrolovat aktualizace WOLF"),
- "en-US": ("WOLF Browser version 0.4.8", "Experimental version. WOLF updates are separate from the Gecko engine version.", "Check for WOLF updates"),
+ "sk": ("Verzia WOLF Browser 1.0.0", "Experimentálna verzia. Aktualizácie WOLF sú nezávislé od verzie jadra Gecko.", "Skontrolovať aktualizácie WOLF"),
+ "cs": ("Verze WOLF Browser 1.0.0", "Experimentální verze. Aktualizace WOLF jsou nezávislé na verzi jádra Gecko.", "Zkontrolovat aktualizace WOLF"),
+ "en-US": ("WOLF Browser version 1.0.0", "Experimental version. WOLF updates are separate from the Gecko engine version.", "Check for WOLF updates"),
 }
 def translations(locale):
     title, memory, unload, warmup, links, *labels = LOCALES[locale]

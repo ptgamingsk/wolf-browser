@@ -41,7 +41,7 @@ class WolfSettingsPatchTests(unittest.TestCase):
         for locale in ("en-US","sk","cs"):
             self.assertIn("wolf-memory-unload",translations(locale))
             self.assertIn("wolf-update-check",translations(locale))
-            self.assertIn("0.4.8",translations(locale))
+            self.assertIn("1.0.0",translations(locale))
             self.assertIn("wolf-gecko-update-heading",translations(locale))
             self.assertIn(translations(locale).encode(),b"".join(first.values()))
 

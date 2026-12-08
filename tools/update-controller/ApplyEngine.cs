@@ -112,8 +112,8 @@ internal static partial class Program
         var temp=Environment.GetEnvironmentVariable("RUNNER_TEMP")??throw new IOException("Missing runner path");
         var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PTGamingSK","WOLF Reborn Lab");
         var dest=Path.Combine(temp,"wolf-upgrade-fixture");
-        if(ReadInstalled(dest)!="0.4.8")throw new InvalidDataException("Wrong initial fixture");
-        var stage=NativeStageDirectory(root,"0.4.8");var back=Path.Combine(stage,"Rollback");
+        if(ReadInstalled(dest)!="1.0.0")throw new InvalidDataException("Wrong initial fixture");
+        var stage=NativeStageDirectory(root,"1.0.0");var back=Path.Combine(stage,"Rollback");
         if(File.Exists(PendingReceipt(stage)))throw new IOException("Unexpected staging receipt");
         Directory.CreateDirectory(back);
         using var key=RSA.Create(3072);
@@ -129,28 +129,28 @@ internal static partial class Program
             var release=VerifyNativeManifest(envelope,key,"0.0.0",now,channel)!;
             var path=await StageNative(file,release,dir,ct.Token);WritePendingReceipt(dir,path,envelope);
         }
-        await StageFixture(Path.Combine(temp,"wolf-controller-packages","0.4.8.exe"),back,"0.4.8","recovery");
-        await StageFixture(Path.Combine(temp,"wolf-controller-packages","0.4.9.exe"),stage,"0.4.9","experimental");
+        await StageFixture(Path.Combine(temp,"wolf-controller-packages","1.0.0.exe"),back,"1.0.0","recovery");
+        await StageFixture(Path.Combine(temp,"wolf-controller-packages","1.0.1.exe"),stage,"1.0.1","experimental");
         var prefs=Path.Combine(root,"Profile-PTGamingSK","prefs.js");
         var sentinel=Path.Combine(root,"Profile-PTGamingSK","wolf-test-preserve.txt");
         var original=SHA256.HashData(File.ReadAllBytes(prefs));
         if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-fail"),key,true,ct.Token)!=20||
-            ReadInstalled(dest)!="0.4.8"||UpdateRecoveryRequired(root)||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
+            ReadInstalled(dest)!="1.0.0"||UpdateRecoveryRequired(root)||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
         // Simulate process interruption after Setup, before health and commit.
         if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-interrupt"),key,false,ct.Token,true)!=22||
-            !UpdateRecoveryRequired(root)||ReadInstalled(dest)!="0.4.9")return 1;
+            !UpdateRecoveryRequired(root)||ReadInstalled(dest)!="1.0.1")return 1;
         if(await RecoverTransaction(root,dest,Path.Combine(temp,"wolf-native-recover"),key,ct.Token)!=21||
-            UpdateRecoveryRequired(root)||ReadInstalled(dest)!="0.4.8"||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
+            UpdateRecoveryRequired(root)||ReadInstalled(dest)!="1.0.0"||File.Exists(Path.Combine(root,"wolf-update-notice.txt")))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
-        if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-ok"),key,false,ct.Token)!=0||ReadInstalled(dest)!="0.4.9"||UpdateRecoveryRequired(root))return 1;
+        if(await ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-ok"),key,false,ct.Token)!=0||ReadInstalled(dest)!="1.0.1"||UpdateRecoveryRequired(root))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
-        if(!ConsumeUpdateNotice(root,"0.4.9")||ConsumeUpdateNotice(root,"0.4.9"))return 1;
+        if(!ConsumeUpdateNotice(root,"1.0.1")||ConsumeUpdateNotice(root,"1.0.1"))return 1;
         // Second independent update: no reset of the profile or first-stage directory.
-        var secondStage=NativeStageDirectory(root,"0.4.9");
+        var secondStage=NativeStageDirectory(root,"1.0.1");
         var secondBack=Path.Combine(secondStage,"Rollback");Directory.CreateDirectory(secondBack);
-        await StageFixture(Path.Combine(temp,"wolf-controller-packages","0.4.9.exe"),secondBack,"0.4.9","recovery");
-        await StageFixture(Path.Combine(temp,"wolf-controller-packages","0.4.10.exe"),secondStage,"0.4.10","experimental");
+        await StageFixture(Path.Combine(temp,"wolf-controller-packages","1.0.1.exe"),secondBack,"1.0.1","recovery");
+        await StageFixture(Path.Combine(temp,"wolf-controller-packages","1.0.2.exe"),secondStage,"1.0.2","experimental");
         var browserProfile=Path.Combine(temp,"wolf-auto-open-profile");Directory.CreateDirectory(browserProfile);
         var start=new ProcessStartInfo(Path.Combine(dest,"firefox.exe")){UseShellExecute=false,CreateNoWindow=true};
         foreach(var arg in new[]{"-headless","-no-remote","-profile",browserProfile,"about:blank"})start.ArgumentList.Add(arg);
@@ -161,14 +161,14 @@ internal static partial class Program
             if(browser.HasExited)return 1;
             update=ExecutePlan(root,dest,Path.Combine(temp,"wolf-native-second"),key,false,ct.Token);
             await Task.Delay(3000,ct.Token);
-            if(update.IsCompleted||ReadInstalled(dest)!="0.4.9"||UpdateRecoveryRequired(root))return 1;
+            if(update.IsCompleted||ReadInstalled(dest)!="1.0.1"||UpdateRecoveryRequired(root))return 1;
         }finally{
             // Disposable CI browser only; the updater itself never kills the browser.
             if(!browser.HasExited){browser.Kill(true);await browser.WaitForExitAsync(ct.Token);}
         }
-        if(update==null||await update!=0||ReadInstalled(dest)!="0.4.10"||UpdateRecoveryRequired(root))return 1;
+        if(update==null||await update!=0||ReadInstalled(dest)!="1.0.2"||UpdateRecoveryRequired(root))return 1;
         if(!original.SequenceEqual(SHA256.HashData(File.ReadAllBytes(prefs)))||File.ReadAllText(sentinel).Trim()!="synthetic profile data")return 1;
-        if(!ConsumeUpdateNotice(root,"0.4.10")||ConsumeUpdateNotice(root,"0.4.10"))return 1;
+        if(!ConsumeUpdateNotice(root,"1.0.2")||ConsumeUpdateNotice(root,"1.0.2"))return 1;
         Console.WriteLine("Real deferred consecutive installs, rollback, profile preservation and notices passed");return 0;
     }
 }

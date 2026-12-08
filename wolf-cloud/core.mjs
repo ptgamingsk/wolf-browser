@@ -119,6 +119,7 @@ export function makeCloud(configuration, transport=globalThis.fetch.bind(globalT
   }
   async function login(email,password,register) {
     return exclusive(async()=>{
+      if(session&&session.expires<=clock())session=null;
       if(session) fail("Sign out before switching accounts");
       if(typeof email!=="string"||email.length>254||!email.includes("@")||typeof password!=="string"||password.length<1||password.length>512||(register&&password.length<12)) fail("Invalid credentials");
       const data=await auth(register?"signUp":"signInWithPassword",{email,password,returnSecureToken:true});
@@ -158,6 +159,23 @@ export function makeCloud(configuration, transport=globalThis.fetch.bind(globalT
       fail("Concurrent update; try again");
     });
   }
+  async function deleteCloudCopy(password) {
+    return exclusive(async()=>{
+      const s=current(), url=root+s.uid;
+      if(typeof password!=="string"||password.length<1||password.length>512)fail("Invalid password");
+      // Authenticate again for this destructive action; never persist the fresh token.
+      const fresh=await auth("signInWithPassword",{email:s.email,password,returnSecureToken:true});
+      if(fresh.localId!==s.uid||typeof fresh.idToken!=="string"||fresh.idToken.length<32||fresh.idToken.length>8192||!/^[A-Za-z0-9_.-]+$/.test(fresh.idToken))fail("Account mismatch");
+      const lookup=await auth("lookup",{idToken:fresh.idToken});
+      if(lookup.users?.[0]?.localId!==s.uid||lookup.users[0].emailVerified!==true)fail("Verify email");
+      const read=await request(url,"GET",undefined,fresh.idToken,[404]);
+      if(read.status===404)return false;
+      if(typeof read.data.updateTime!=="string"||!TIME.test(read.data.updateTime))fail("Invalid revision");
+      // No automatic retry: concurrent changes require a fresh user confirmation.
+      await request(url+"?currentDocument.updateTime="+encodeURIComponent(read.data.updateTime),"DELETE",undefined,fresh.idToken);
+      return true;
+    });
+  }
   return Object.freeze({
     signIn:(email,password)=>login(email,password,false),
     register:(email,password)=>login(email,password,true),
@@ -165,6 +183,6 @@ export function makeCloud(configuration, transport=globalThis.fetch.bind(globalT
     resendVerification:()=>exclusive(async()=>{await auth("sendOobCode",{requestType:"VERIFY_EMAIL",idToken:current(false).token});}),
     resetPassword:email=>exclusive(async()=>{if(typeof email!=="string"||email.length>254||!email.includes("@"))fail("Invalid email");await auth("sendOobCode",{requestType:"PASSWORD_RESET",email});}),
     signOut:()=>{if(busy)fail("Operation in progress");session=null;},
-    sync,
+    sync,deleteCloudCopy,
   });
 }

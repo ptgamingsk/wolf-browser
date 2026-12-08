@@ -45,6 +45,47 @@ const strings={
 }[locale]??null;
 const s=strings??{unavailable:"Cloud is not connected.",credentials:"WOLF Account email and password",registered:"Verify your email and sign in again.",verify:"Verify email and sign in again.",signedIn:"Account:",signedOut:"Not signed in.",sent:"Email requested.",email:"Email",phrase:"Separate encryption phrase, at least 20 characters.",consent:"Sync the dedicated WOLF Sync bookmark folder only?",prepared:"WOLF Sync folder created.",success:"Synced:",failure:"Operation failed.",different:"Use a separate profile."};
 let cloud=null, pending=false;
+const extra={
+ sk:{email:"E-mail",password:"Heslo",submit:"Pokračovať",cancel:"Zrušiť",signIn:"Prihlásenie do WOLF Account",register:"Vytvorenie WOLF Account",delete:"Natrvalo vymazať aktuálnu cloudovú kópiu záložiek? Účet a lokálne záložky zostanú. Iné zariadenia môžu údaje znova nahrať. Na potvrdenie zadaj heslo.",deleted:"Cloudová kópia bola odstránená alebo už neexistovala. Lokálne údaje a účet zostávajú."},
+ cs:{email:"E-mail",password:"Heslo",submit:"Pokračovat",cancel:"Zrušit",signIn:"Přihlášení do WOLF Account",register:"Vytvoření WOLF Account",delete:"Trvale smazat aktuální cloudovou kopii záložek? Účet a místní záložky zůstanou. Jiná zařízení mohou údaje znovu nahrát. Pro potvrzení zadej heslo.",deleted:"Cloudová kopie byla odstraněna nebo již neexistovala. Místní údaje a účet zůstávají."},
+ en:{email:"Email",password:"Password",submit:"Continue",cancel:"Cancel",signIn:"Sign in to WOLF Account",register:"Create WOLF Account",delete:"Permanently delete the current cloud bookmark copy? Your account and local bookmarks remain. Other devices can upload the data again. Enter your password to confirm.",deleted:"Cloud copy removed or already absent. Local data and account remain."}
+}[locale]??null;
+const x=extra??{email:"Email",password:"Password",submit:"Continue",cancel:"Cancel",signIn:"WOLF Account sign-in",register:"Create account",delete:"Delete cloud copy only? Local copies and account remain and may upload again.",deleted:"Cloud copy removed or absent."};
+const accountListeners=new Set();
+function refreshStatus(){for(const emit of accountListeners)try{emit();}catch{}}
+function credentialsDialog(register){
+  // Trusted preferences document only. No HTML interpolation, autofill or remote assets.
+  return new Promise(resolve=>{
+    const make=tag=>document.createElementNS("http://www.w3.org/1999/xhtml",tag);
+    const dialog=make("dialog"),form=make("form"),title=make("h2"),info=make("p");
+    dialog.id="wolf-credentials-dialog";
+    dialog.style.cssText="max-width:420px;width:calc(100% - 48px);padding:24px;border:1px solid #53fc18;border-radius:12px;background:#151818;color:#f0f5f2";
+    form.style.cssText="display:flex;flex-direction:column;gap:12px";
+    title.textContent=register?x.register:x.signIn;title.style.color="#53fc18";
+    info.textContent=s.credentials;
+    const field=(label,type,limit)=>{
+      const wrapper=make("label"),input=make("input");
+      wrapper.textContent=label;wrapper.style.cssText="display:flex;flex-direction:column;gap:6px";
+      input.type=type;input.required=true;input.maxLength=limit;input.autocomplete="off";
+      input.style.cssText="padding:10px;border:1px solid #68736e;border-radius:6px;background:#252b29;color:white";
+      wrapper.append(input);form.append(wrapper);return input;
+    };
+    form.append(title,info);
+    const email=field(x.email,"email",254),password=field(x.password,"password",512);
+    password.minLength=register?12:1;
+    const buttons=make("div"),submit=make("button"),cancel=make("button");
+    buttons.style.cssText="display:flex;justify-content:flex-end;gap:12px";
+    submit.type="submit";submit.textContent=x.submit;submit.style.cssText="padding:8px 16px;background:#53fc18;color:#151818;border:0;border-radius:6px";
+    cancel.type="button";cancel.textContent=x.cancel;cancel.style.cssText="padding:8px 16px";
+    buttons.append(cancel,submit);form.append(buttons);dialog.append(form);document.documentElement.append(dialog);
+    let finished=false;
+    const finish=value=>{if(finished)return;finished=true;password.value="";email.value="";dialog.remove();resolve(value);};
+    cancel.addEventListener("click",()=>finish(null));
+    dialog.addEventListener("cancel",e=>{e.preventDefault();finish(null);});
+    form.addEventListener("submit",e=>{e.preventDefault();finish({email:email.value,password:password.value});});
+    try{dialog.showModal();email.focus();}catch{finish(null);}
+  });
+}
 function alert(message){ Services.prompt.alert(window,"WOLF Account / WOLF Sync",message); }
 function client(){
   if(!CLOUD_CONFIG){alert(s.unavailable);return null;}
@@ -56,16 +97,27 @@ function action(fn){return async()=>{
   pending=true;
   try {const c=client();if(c)await fn(c);}
   catch{alert(s.failure);}
-  finally{pending=false;}
+  finally{pending=false;refreshStatus();}
 };}
 function status(c){const a=c.status();alert(a?s.signedIn+" "+a.email+(a.verified?"":"\n"+s.verify):s.signedOut);}
 async function login(c,register){
   if(c.status()){status(c);return;}
-  const email={value:""},password={value:""};
+  const creds=await credentialsDialog(register);
+  if(!creds)return;
   try{
-    if(!Services.prompt.promptUsernameAndPassword(window,"WOLF Account",s.credentials,email,password,null,{value:false}))return;
-    const a=await (register?c.register(email.value,password.value):c.signIn(email.value,password.value));
+    const a=await (register?c.register(creds.email,creds.password):c.signIn(creds.email,creds.password));
     alert(register?s.registered:(a.verified?s.signedIn+" "+a.email:s.verify));
+  }finally{creds.password="";}
+}
+async function deleteCopy(c){
+  if(!c.status()?.verified){status(c);return;}
+  if(!Services.prompt.confirm(window,"WOLF Sync",x.delete))return;
+  const password={value:""};
+  try{
+    if(!Services.prompt.promptPassword(window,"WOLF Sync",x.password,password,null,{value:false}))return;
+    await c.deleteCloudCopy(password.value);
+    Services.prefs.clearUserPref("wolf.cloud.lastSync");
+    alert(x.deleted);
   }finally{password.value="";}
 }
 const GUID="wolfCloud___", BIND="wolf.cloud.folderOwner";
@@ -119,21 +171,48 @@ const actions=[
   ["wolfAccountSignOut","wolf-account-signout",action(c=>{c.signOut();alert(s.signedOut);})],
   ["wolfCloudFolder","wolf-cloud-folder",action(async c=>{if(Services.prompt.confirm(window,"WOLF Sync",s.consent)&&await folder(c))alert(s.prepared);})],
   ["wolfCloudSync","wolf-cloud-sync",action(sync)],
+  ["wolfCloudDelete","wolf-cloud-delete",action(deleteCopy)],
 ];
 for(const [id,,onUserClick] of actions)Preferences.addSetting({id,onUserClick});
 function links(entries){return entries.map(([id,l10nId])=>({id,control:"moz-box-link",l10nId}));}
 Preferences.addSetting({id:"wolfAccountConnection"});
+Preferences.addSetting({
+  id:"wolfAccountLiveStatus",
+  setup(emitChange){
+    accountListeners.add(emitChange);
+    const timer=window.setInterval(emitChange,30000);
+    return ()=>{accountListeners.delete(emitChange);window.clearInterval(timer);};
+  },
+  getControlConfig(config){
+    const a=cloud?.status();
+    config.l10nId=a?(a.verified?"wolf-account-live-verified":"wolf-account-live-unverified"):"wolf-account-live-out";
+    config.l10nArgs=a?{email:a.email}:{};
+    return config;
+  }
+});
+Preferences.addSetting({
+  id:"wolfSyncLast",
+  setup(emitChange){accountListeners.add(emitChange);return()=>accountListeners.delete(emitChange);},
+  getControlConfig(config){
+    const raw=Services.prefs.getStringPref("wolf.cloud.lastSync","");
+    const date=new Date(raw);
+    config.l10nId=Number.isFinite(date.getTime())?"wolf-sync-last":"wolf-sync-never";
+    config.l10nArgs=Number.isFinite(date.getTime())?{date:date.toLocaleString()}:{};
+    return config;
+  }
+});
 Preferences.addSetting({id:"wolfSyncConnectionStatus"});
 Preferences.addSetting({id:"wolfSyncDataScope"});
 SettingGroupManager.registerGroup("wolfAccountStatus",{
   l10nId:"wolf-account-group",headingLevel:2,card:"always",
-  items:[{id:"wolfAccountConnection",control:"moz-box-item",l10nId:CLOUD_CONFIG?"wolf-cloud-configured":"wolf-cloud-unconfigured"},...links(actions.slice(0,6))],
+  items:[{id:"wolfAccountConnection",control:"moz-box-item",l10nId:CLOUD_CONFIG?"wolf-cloud-configured":"wolf-cloud-unconfigured"},{id:"wolfAccountLiveStatus",control:"moz-box-item",l10nId:"wolf-account-live-out"},...links(actions.slice(0,6))],
 });
 SettingGroupManager.registerGroup("wolfSyncStatus",{
   l10nId:"wolf-sync-group",headingLevel:2,card:"always",
   items:[
     {id:"wolfSyncConnectionStatus",control:"moz-box-item",l10nId:"wolf-sync-connection"},
     {id:"wolfSyncDataScope",control:"moz-box-item",l10nId:"wolf-sync-scope"},
+    {id:"wolfSyncLast",control:"moz-box-item",l10nId:"wolf-sync-never"},
     ...links(actions.slice(6)),
   ],
 });

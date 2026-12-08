@@ -21,4 +21,4 @@ class IdentityTest(unittest.TestCase):
             self.assertIn(HELP_ANCHOR,menu.read_text(encoding="utf-8"))
             self.assertIn(NEW_SYNC,prefs.read_text(encoding="utf-8"))
             self.assertEqual(about.read_text(encoding="utf-8").count('id="wolf-build-identity"'),1)
-            self.assertIn('WOLF Browser 0.4.8',about.read_text(encoding='utf-8'))
+            self.assertIn('WOLF Browser 1.0.0',about.read_text(encoding='utf-8'))

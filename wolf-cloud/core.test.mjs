@@ -12,15 +12,21 @@ function fake(){
     calls.push({url,method:options.method,body,auth:options.headers.Authorization});
     assert.equal(options.credentials,"omit");assert.equal(options.redirect,"error");
     if(u.host==="identitytoolkit.googleapis.com"){
+      if(u.pathname.endsWith(":signInWithPassword")&&body.password==="wrong")return json({error:{}},400);
       if(u.pathname.endsWith(":signInWithPassword")||u.pathname.endsWith(":signUp"))
         return json({localId:body.email.startsWith("other")?"other":"owner",idToken:"token."+body.email.split("@")[0]+".".padEnd(40,"x"),expiresIn:"3600"});
-      if(u.pathname.endsWith(":lookup"))return json({users:[{localId:body.idToken.includes("other")?"other":"owner",email:"test@example.com",emailVerified:!body.idToken.includes("unverified")}]});
+      if(u.pathname.endsWith(":lookup"))return json({users:[{localId:body.idToken.includes("other")?"other":"owner",email:body.idToken.includes("other")?"other@example.com":"owner@example.com",emailVerified:!body.idToken.includes("unverified")}]});
       if(u.pathname.endsWith(":sendOobCode"))return json({});
     }
     assert.equal(u.host,"firestore.googleapis.com");
     const uid=u.pathname.split("/").at(-1);
     if(uid!=="owner"||!options.headers.Authorization?.startsWith("Bearer token.owner."))return json({error:{}},403);
     if(options.method==="GET")return doc?json(doc):json({error:{}},404);
+    if(options.method==="DELETE"){
+      if(conflict){conflict=false;return json({error:{}},412);}
+      if(!doc||u.searchParams.get("currentDocument.updateTime")!==doc.updateTime)return json({error:{}},412);
+      doc=null;return json({});
+    }
     if(options.method==="PATCH"){
       if(conflict){conflict=false;return json({error:{}},412);}
       if(doc?u.searchParams.get("currentDocument.updateTime")!==doc.updateTime:u.searchParams.get("currentDocument.exists")!=="false")return json({error:{}},412);
@@ -65,4 +71,19 @@ test("verified account required, no cross-user data, no silent reauthentication"
   now+=3600000;assert.equal(one.status(),null);
   await assert.rejects(one.sync([],phrase),/Sign in/);
   assert.throws(()=>makeCloud(null,mock.transport),/not configured/);
+});
+
+test("cloud snapshot deletion requires fresh password and exact revision; no retry on conflict",async()=>{
+  const mock=fake(),c=makeCloud({projectId,apiKey},mock.transport);
+  await c.signIn("owner@example.com","synthetic-password");
+  await c.sync([A],phrase);
+  const original=JSON.stringify(mock.doc);
+  await assert.rejects(c.deleteCloudCopy("wrong"),/400/);
+  assert.equal(JSON.stringify(mock.doc),original);
+  mock.conflict();await assert.rejects(c.deleteCloudCopy("synthetic-password"),/412/);
+  assert.equal(JSON.stringify(mock.doc),original);
+  assert.equal(await c.deleteCloudCopy("synthetic-password"),true);
+  assert.equal(mock.doc,null);
+  assert.equal(await c.deleteCloudCopy("synthetic-password"),false);
+  c.signOut();await assert.rejects(c.deleteCloudCopy("synthetic-password"),/Sign in/);
 });

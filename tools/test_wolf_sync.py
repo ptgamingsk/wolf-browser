@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from apply_wolf_sync import apply, PREFS, NAV_ANCHOR, PANE_ANCHOR, JAR_ANCHOR, MODULE, translations
+from apply_wolf_sync import apply, PREFS, NAV_ANCHOR, PANE_ANCHOR, JAR_ANCHOR, MODULE, translations, LEGACY_LABEL
 
 class WolfSyncPatchTests(unittest.TestCase):
     def setUp(self):
@@ -12,7 +12,7 @@ class WolfSyncPatchTests(unittest.TestCase):
         self.l10n = self.root / "l10n"
         self.base = self.source / PREFS
         fixtures = {
-            self.base / "preferences.xhtml": NAV_ANCHOR + " existing menu",
+            self.base / "preferences.xhtml": NAV_ANCHOR + " existing menu " + LEGACY_LABEL,
             self.base / "preferences.js": PANE_ANCHOR + "existing Mozilla sync",
             self.base / "jar.mn": JAR_ANCHOR + " existing path",
             self.source / "browser/locales/en-US/browser/preferences/preferences.ftl": "original = Original\n",
@@ -39,6 +39,8 @@ class WolfSyncPatchTests(unittest.TestCase):
         self.assertEqual(MODULE,(self.base/"config/wolf-sync.mjs").read_text(encoding="utf-8"))
         for locale in ("en-US","sk","cs"):
             self.assertIn("wolf-sync-connection",translations(locale))
+            self.assertIn("wolf-cloud-delete",translations(locale))
+            self.assertIn("wolf-account-live-out",translations(locale))
             self.assertIn(translations(locale).encode(),b"".join(first.values()))
 
     def test_changed_anchor_fails_before_writing(self):
