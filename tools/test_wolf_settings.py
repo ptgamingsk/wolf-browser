@@ -37,6 +37,8 @@ class WolfSettingsPatchTests(unittest.TestCase):
         self.assertEqual(MODULE,(self.base/"config/wolf-settings.mjs").read_text())
         for locale in ("en-US","sk","cs"):
             self.assertIn("wolf-memory-unload",translations(locale))
+            self.assertIn("wolf-update-check",translations(locale))
+            self.assertIn("0.4.7",translations(locale))
             self.assertIn(translations(locale).encode(),b"".join(first.values()))
 
     def test_changed_anchor_fails_before_writing(self):

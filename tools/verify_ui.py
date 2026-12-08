@@ -134,6 +134,8 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
             if time.monotonic() >= until_settings:
                 raise RuntimeError("WOLF settings pane did not render")
             time.sleep(0.25)
+        if not execute("return ['wolf-update-heading','wolf-version-info','wolf-update-check'].every(id=>[...document.querySelectorAll('[data-l10n-id]')].some(e=>e.getAttribute('data-l10n-id')===id && e.getClientRects().length));"):
+            raise RuntimeError("WOLF Update card not rendered")
         # Native password/download managers must remain accessible. No real credentials.
         for url in ("about:logins", "about:downloads", "about:processes", "about:unloads"):
             call("WebDriver:Navigate", {"url": url})

@@ -23,9 +23,9 @@ try {
   $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
   $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
   $OutputEncoding = [Text.UTF8Encoding]::new($false)
-  $plain | & node $signer $key $setup '0.4.6' $upgrade 'experimental'
+  $plain | & node $signer $key $setup '0.4.7' $upgrade 'experimental'
   if ($LASTEXITCODE -ne 0) { throw 'Upgrade signing failed' }
-  $plain | & node $signer $key $setup '0.4.6' $recovery 'recovery'
+  $plain | & node $signer $key $setup '0.4.7' $recovery 'recovery'
   if ($LASTEXITCODE -ne 0) { throw 'Recovery signing failed' }
 } finally {
   $plain = $null

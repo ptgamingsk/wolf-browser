@@ -1,5 +1,3 @@
-# WOLF 0.4.6 automatic update candidate
+# WOLF 0.4.7 automatic update candidate
 
-After the exact successful build, review the installer and run sign-integrated.ps1 on the owner's trusted PC. It uses the existing encrypted key and writes both the forward and exact-version recovery manifests. Neither signature is Authenticode. The signed release needs numeric tag v0.4.6 and a dedicated wolf-native-channel asset; no channel is published automatically. The candidate enables automatic checking and installation in source. Do not publish it until real installation tests pass and the maintainer signs the exact installer. WOLF Sync remains a disconnected preview.
-
-0.4.6 includes WOLF Account and WOLF Cloud development controls. The provider configuration is null by design. Do not claim cloud activation or publish as a completed cloud release before security rules and real synthetic account acceptance.
+Sign the exact tested installer locally using sign-integrated.ps1 and the existing encrypted owner key. Do not send the key or its password. Both forward and recovery manifests must be verified before publication; these signatures are not Authenticode. Numeric tag v0.4.7. Existing cloud features remain optional experimental manual bookmarks only. No self-service deletion, complete privacy policy or independent security audit yet. Do not promote to stable. The WOLF Update card starts the existing verified updater; the Gecko panel remains separate.

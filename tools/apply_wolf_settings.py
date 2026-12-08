@@ -16,7 +16,7 @@ PANE = '''
   wolfSettings: {
     l10nId: "wolf-settings-heading",
     iconSrc: "chrome://browser/skin/preferences/category-general.svg",
-    groupIds: ["wolfMemory", "wolfQuickLinks"],
+    groupIds: ["wolfUpdate", "wolfMemory", "wolfQuickLinks"],
     module: "chrome://browser/content/preferences/config/wolf-settings.mjs",
   },
 '''
@@ -26,6 +26,35 @@ MODULE = '''// Native WOLF settings; no change to default performance or securit
 import { Preferences } from "chrome://global/content/preferences/Preferences.mjs";
 import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
 
+// Start the existing signed updater with its fixed check command.
+const locale=Services.locale.appLocaleAsBCP47.split("-")[0];
+const updateMessages={
+  sk:["Kontrola WOLF Update bola spustená. Ak sa nájde podpísaná aktualizácia, nainštaluje sa po zatvorení prehliadača. Dostupnosť aktualizácie zatiaľ nie je potvrdená.","Aktualizátor nie je dostupný. Použi nainštalovanú verziu WOLF Browser."],
+  cs:["Kontrola WOLF Update byla spuštěna. Pokud se najde podepsaná aktualizace, nainstaluje se po zavření prohlížeče. Dostupnost aktualizace zatím není potvrzena.","Aktualizátor není dostupný. Použij nainstalovanou verzi WOLF Browser."],
+  en:["WOLF Update check started. If a signed update is found, it installs after closing the browser. Availability is not yet confirmed.","Updater unavailable. Use the installed WOLF Browser."],
+}[locale]??["WOLF Update check started; availability is not confirmed.","Updater unavailable."];
+function checkWolfUpdate(){
+  try{
+    if(Services.appinfo.OS!=="WINNT")throw Error("Unsupported platform");
+    const dir=Services.dirsvc.get("XREExeF",Ci.nsIFile).parent;
+    const marker=dir.clone();marker.append("wolf-update-version.txt");
+    const helper=dir.clone();helper.append("wolf-google");helper.append("wolf-google.exe");
+    if(!marker.exists()||!marker.isFile()||marker.isSymlink()||!helper.exists()||!helper.isFile()||helper.isSymlink()||helper.parent.isSymlink()||dir.isSymlink())throw Error("Not installed");
+    const process=Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+    process.init(helper);
+    process.runAsync(["--native-update-check"],1,null,false);
+    Services.prompt.alert(window,"WOLF Update",updateMessages[0]);
+  }catch{Services.prompt.alert(window,"WOLF Update",updateMessages[1]);}
+}
+Preferences.addSetting({id:"wolfVersionInfo"});
+Preferences.addSetting({id:"wolfUpdateCheck",onUserClick:checkWolfUpdate});
+SettingGroupManager.registerGroup("wolfUpdate",{
+  l10nId:"wolf-update-heading",headingLevel:2,card:"always",
+  items:[
+    {id:"wolfVersionInfo",control:"moz-box-item",l10nId:"wolf-version-info"},
+    {id:"wolfUpdateCheck",control:"moz-box-link",l10nId:"wolf-update-check"},
+  ],
+});
 Preferences.addAll([
   { id: "browser.tabs.unloadOnLowMemory", type: "bool" },
   { id: "browser.tabs.remote.warmup.enabled", type: "bool" },
@@ -64,11 +93,20 @@ LOCALES = {
  "cs": ["WOLF nastavení", "Výkon a paměť", "Uvolňovat karty při nedostatku paměti", "Předběžně připravovat karty pro rychlé přepínání", "Nativní nástroje prohlížeče", "Uvolnění karet", "Využití paměti a procesory", "Správce hesel", "Stažené soubory", "Nastavení překladu stránek", "Nastavení stahování"],
  "en-US": ["WOLF Settings", "Performance and memory", "Unload tabs when memory is low", "Warm up tabs for faster switching", "Native browser tools", "Unload tabs", "Memory and processes", "Password manager", "Downloads", "Website translation settings", "Download settings"],
 }
+UPDATE_LABELS = {
+ "sk": ("Verzia WOLF Browser 0.4.7", "Experimentálna verzia. Aktualizácie WOLF sú nezávislé od verzie jadra Gecko.", "Skontrolovať aktualizácie WOLF"),
+ "cs": ("Verze WOLF Browser 0.4.7", "Experimentální verze. Aktualizace WOLF jsou nezávislé na verzi jádra Gecko.", "Zkontrolovat aktualizace WOLF"),
+ "en-US": ("WOLF Browser version 0.4.7", "Experimental version. WOLF updates are separate from the Gecko engine version.", "Check for WOLF updates"),
+}
 def translations(locale):
     title, memory, unload, warmup, links, *labels = LOCALES[locale]
     ids = ["unloads", "processes", "passwords", "downloads", "translation", "download-settings"]
+    version, description, check = UPDATE_LABELS[locale]
     return (
         "\n# WOLF quick settings\n"
+        "wolf-update-heading =\n    .label = WOLF Update\n"
+        f"wolf-version-info =\n    .label = {version}\n    .description = {description}\n"
+        f"wolf-update-check =\n    .label = {check}\n"
         f"wolf-settings-nav = {title}\n    .title = {title}\n"
         f"wolf-settings-heading =\n    .heading = {title}\n"
         f"wolf-memory-heading =\n    .label = {memory}\n"
