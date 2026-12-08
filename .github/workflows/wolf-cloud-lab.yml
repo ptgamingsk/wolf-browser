@@ -17,6 +17,8 @@ jobs:
           node-version: '24'
       - run: node --test wolf-cloud/core.test.mjs
       - run: node --check wolf-cloud/native-ui.mjs
+      - name: Read-only deployed Firestore access-denial probe
+        run: node wolf-cloud/check-live-denial.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'

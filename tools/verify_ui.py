@@ -160,7 +160,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
             if time.monotonic() >= until_sync:
                 raise RuntimeError(f"WOLF Sync settings preview not rendered: {state}")
             time.sleep(0.25)
-        # Native account pane is present; its controls must be inert until cloud configuration exists.
+        # Native WOLF Account pane must render the configured development project.
         call("WebDriver:Navigate", {"url":"about:preferences#wolfAccount"})
         until_account = time.monotonic() + 30
         while True:
@@ -168,7 +168,7 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                 const pane=document.querySelector('setting-pane[data-category="paneWolfAccount"]');
                 const group=pane?.querySelector('setting-group[groupid="wolfAccountStatus"]');
                 return {nav:!!nav && !nav.hidden, pane:!!pane && !pane.hidden && pane.getBoundingClientRect().height>0,
-                    status:!!group?.querySelector('[data-l10n-id="wolf-cloud-unconfigured"]'),
+                    status:!!group?.querySelector('[data-l10n-id="wolf-cloud-configured"]'),
                     signin:!!group?.querySelector('[data-l10n-id="wolf-account-signin"]'),
                     register:!!group?.querySelector('[data-l10n-id="wolf-account-register"]'),
                     reset:!!group?.querySelector('[data-l10n-id="wolf-account-reset"]')};""")
