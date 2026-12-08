@@ -1,0 +1,23 @@
+name: WOLF Account and Cloud tests
+on:
+  push:
+    branches: [wolf-integration-lab]
+    paths: ['wolf-cloud/**','tools/apply_wolf_sync.py','tools/test_wolf_sync.py','.github/workflows/wolf-cloud-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test wolf-cloud/core.test.mjs
+      - run: node --check wolf-cloud/native-ui.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tools -p 'test_wolf_sync.py' -v
