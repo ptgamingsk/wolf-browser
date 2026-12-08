@@ -1,4 +1,4 @@
-name: WOLF Browser - unified integration 0.4.7
+name: WOLF Browser - unified integration 0.4.8
 on:
   push:
     branches: [wolf-integration-lab]
@@ -309,7 +309,7 @@ jobs:
       - name: Upload experimental browser only after smoke test
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.7-integrated-experimental
+          name: WOLF-Browser-0.4.8-integrated-experimental
           path: C:\wolf-gecko\obj-wolf\dist\firefox
           if-no-files-found: error
           retention-days: 2
@@ -323,7 +323,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler missing' }
-          & $iscc '/DAppVersion=0.4.7' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
+          & $iscc '/DAppVersion=0.4.8' '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Setup build failed' }
           if (!(Test-Path 'installer-output\WOLF-Browser-Setup-x64.exe')) { throw 'Setup missing' }
       - name: Test Slovak and Czech installer and installed executable
@@ -389,7 +389,7 @@ jobs:
           } finally { Remove-Item $marker -Force }
           foreach ($language in @('slovak','czech')) {
             $marker = Join-Path $env:RUNNER_TEMP "wolf-installed-$language\wolf-update-version.txt"
-            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.7') { throw 'Wrong integrated setup version' }
+            if (!(Test-Path $marker) -or (Get-Content $marker -Raw).Trim() -ne '0.4.8') { throw 'Wrong integrated setup version' }
           }
           # Verify both profile directories and exercise Gecko independently.
           $root = Join-Path $env:LOCALAPPDATA 'PTGamingSK\WOLF Reborn Lab'
@@ -427,14 +427,14 @@ jobs:
           $packages = Join-Path $env:RUNNER_TEMP 'wolf-controller-packages'
           New-Item -ItemType Directory -Force $packages | Out-Null
           $setup = (Resolve-Path installer-output/WOLF-Browser-Setup-x64.exe).Path
-          Copy-Item $setup (Join-Path $packages '0.4.7.exe')
+          Copy-Item $setup (Join-Path $packages '0.4.8.exe')
           $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-          foreach ($version in @('0.4.8','0.4.9')) {
+          foreach ($version in @('0.4.9','0.4.10')) {
             & $iscc "/DAppVersion=$version" '/DIncludeUpdateController=1' 'installer\WolfReborn.iss'
             if ($LASTEXITCODE) { throw "Fixture $version build failed" }
             Copy-Item $setup (Join-Path $packages "$version.exe")
           }
-          Copy-Item (Join-Path $packages '0.4.7.exe') $setup -Force
+          Copy-Item (Join-Path $packages '0.4.8.exe') $setup -Force
           $dest = Join-Path $env:RUNNER_TEMP 'wolf-upgrade-fixture'
           $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LANG=slovak',('/DIR="' + $dest + '"'),'/TASKS=""') -PassThru
           if (!$p.WaitForExit(180000) -or $p.ExitCode -ne 0) { throw 'Baseline setup failed' }
@@ -459,14 +459,14 @@ jobs:
           Copy-Item update-lab/INTEGRATED-SIGNING.md signing-kit/
       - uses: actions/upload-artifact@v4
         with:
-          name: WOLF-0.4.7-offline-signing-kit
+          name: WOLF-0.4.8-offline-signing-kit
           path: signing-kit/
           if-no-files-found: error
           retention-days: 7
       - name: Upload Setup only after installation tests
         uses: actions/upload-artifact@v4
         with:
-          name: WOLF-Browser-0.4.7-integrated-Setup-x64-experimental
+          name: WOLF-Browser-0.4.8-integrated-Setup-x64-experimental
           path: installer-output/
           if-no-files-found: error
           retention-days: 7

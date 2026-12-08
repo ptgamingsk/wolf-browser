@@ -61,25 +61,26 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
     }
     // The independently installed controller lives outside the replaceable browser.
     // Do not download or execute arbitrary controller paths from release metadata.
-    static void StartExternalUpdateController(string root,bool recover)
+    static bool StartExternalUpdateController(string root,bool recover)
     {
-        if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return;
+        if(!NativeAutoInstallApproved||!NativeUpdateEnabled(root))return false;
         try {
             var dir=Path.Combine(root,"UpdateController");
             var exe=Path.Combine(dir,"wolf-update-controller.exe");
             if(!File.Exists(exe)||(File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0||
-               (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return;
+               (File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)return false;
             // Run from a disposable single-file copy so Setup can replace
             // the installed controller, including during rollback.
             var workers=Path.Combine(root,"UpdateWorkers");Directory.CreateDirectory(workers);
-            if((File.GetAttributes(workers)&FileAttributes.ReparsePoint)!=0)return;
+            if((File.GetAttributes(workers)&FileAttributes.ReparsePoint)!=0)return false;
             var instance=Path.Combine(workers,"worker-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(instance);
             var copy=Path.Combine(instance,"wolf-update-controller.exe");
             File.Copy(exe,copy,false);
             using var worker=Process.Start(new ProcessStartInfo(copy){UseShellExecute=false,CreateNoWindow=true,
                 WorkingDirectory=instance,ArgumentList={recover?"--recover":"--apply"}});
-        }catch{}
+            return worker!=null;
+        }catch{return false;}
     }
     static bool ExactUpdateFields(JsonElement e,params string[] fields)
     {
@@ -137,7 +138,7 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
         while(true){var n=await input.ReadAsync(buf,ct);if(n==0)break;if(output.Length+n>max)throw new InvalidDataException("Metadata too large");output.Write(buf,0,n);}
         return output.ToArray();
     }
-    static async Task<string> StageNative(Stream input,NativeRelease release,string dir,CancellationToken ct)
+    static async Task<string> StageNative(Stream input,NativeRelease release,string dir,CancellationToken ct,Action<int>? progress=null)
     {
         Directory.CreateDirectory(dir);
         if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException("Unsafe staging directory");
@@ -146,13 +147,16 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
         try{
             await using(var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true)){
                 created=true;using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                var buf=new byte[65536];long size=0;
+                var buf=new byte[65536];long size=0;int last=0;
+                progress?.Invoke(0);
                 while(true){var n=await input.ReadAsync(buf,ct);if(n==0)break;size+=n;if(size>release.Size)throw new InvalidDataException("Installer size mismatch");
-                    hash.AppendData(buf,0,n);await file.WriteAsync(buf.AsMemory(0,n),ct);}
+                    hash.AppendData(buf,0,n);await file.WriteAsync(buf.AsMemory(0,n),ct);
+                    int percent=(int)Math.Min(99,size*100/release.Size);
+                    if(percent!=last){last=percent;progress?.Invoke(percent);}}
                 if(size!=release.Size||Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()!=release.Sha256)throw new InvalidDataException("Installer integrity mismatch");
                 file.Flush(true);
             }
-            ok=true;return path;
+            ok=true;progress?.Invoke(100);return path;
         }finally{if(created&&!ok)try{File.Delete(path);}catch{}}
     }
     // A recovery authorization is signed separately and valid only for the
@@ -180,15 +184,18 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
         return await ReadPendingReceipt(backup,key,"0.0.0",now,ct,"recovery")
             ??throw new InvalidDataException("Recovery receipt missing");
     }
-    static async Task<int> NativeUpdateCheck(string root)
+    static async Task<int> NativeUpdateCheck(string root,Action<string,int,string>? status=null)
     {
-        if(!NativeUpdateEnabled(root))return 0;
-        var current=InstalledUpdateVersion();if(current==null)return 2;
+        void Report(string state,int percent=-1,string version=""){try{status?.Invoke(state,percent,version);}catch{}}
+        int Finish(string state,int code,string version=""){Report(state,-1,version);return code;}
+        if(!NativeUpdateEnabled(root))return Finish("disabled",0);
+        var current=InstalledUpdateVersion();if(current==null)return Finish("error",2);
         try{
-            if(UpdateRecoveryRequired(root))return 2;
-            using var gate=TryAcquireNativeCheckGate(root);if(gate==null)return 0;
-            if(UpdateRecoveryRequired(root))return 2;
-            if(NativeControllerRunning())return 0;
+            if(UpdateRecoveryRequired(root))return Finish("blocked",2);
+            using var gate=TryAcquireNativeCheckGate(root);if(gate==null)return Finish("busy",0);
+            if(UpdateRecoveryRequired(root))return Finish("blocked",2);
+            if(NativeControllerRunning())return Finish("busy",0);
+            Report("checking");
             CleanNativeWorkerCopies(root);
             var dir=NativeStageDirectory(root,current);
             using var key=RSA.Create();key.ImportFromPem(NativeUpdatePublicKeyPem);
@@ -199,8 +206,10 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
                 return await NativeBounded(await response.Content.ReadAsStreamAsync(token),32768,token);
             }
             async Task<string> Stage(NativeRelease release,string target,CancellationToken token){
+                var phase=target==dir?"download":"recovery";
+                Report(phase,0,release.Version);
                 using var response=await NativeGet(http,release.Url,token);
-                return await StageNative(await response.Content.ReadAsStreamAsync(token),release,target,token);
+                return await StageNative(await response.Content.ReadAsStreamAsync(token),release,target,token,p=>Report(phase,p,release.Version));
             }
             var now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             // The updater never hands off a package until it has verified both
@@ -209,26 +218,26 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
                 try {
                     var existing=await ReadPendingReceipt(dir,key,current,now,ct.Token);
                     if(existing==null)throw new InvalidDataException("Missing receipt");
-                    if(NativeUpdatePreviouslyFailed(root,existing.Release.Version))return 0;
+                    if(NativeUpdatePreviouslyFailed(root,existing.Release.Version))return Finish("blocked",0,existing.Release.Version);
                     await EnsureNativeRollback(dir,key,current,now,Manifest,Stage,ct.Token);
-                    if(UpdateRecoveryRequired(root))return 2;
-                    StartExternalUpdateController(root,false);
-                    return 0;
-                }catch(InvalidDataException){if(!ClearNativeStage(root,dir))return 2;}
-                catch(CryptographicException){if(!ClearNativeStage(root,dir))return 2;}
+                    if(UpdateRecoveryRequired(root))return Finish("blocked",2);
+                    return StartExternalUpdateController(root,false)?Finish("ready",0,existing.Release.Version):Finish("error",2);
+                }catch(InvalidDataException){if(!ClearNativeStage(root,dir))return Finish("error",2);}
+                catch(CryptographicException){if(!ClearNativeStage(root,dir))return Finish("error",2);}
             }
-            if(Directory.EnumerateFiles(dir,"*.pending").Any()&&!ClearNativeStage(root,dir))return 2;
+            if(Directory.EnumerateFiles(dir,"*.pending").Any()&&!ClearNativeStage(root,dir))return Finish("error",2);
             var bytes=await Manifest(NativeManifestUrl,ct.Token);
-            var release=VerifyNativeManifest(bytes,key,current,now);
-            if(release==null||NativeUpdatePreviouslyFailed(root,release.Version))return 0;
+            var release=VerifyNativeManifest(bytes,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if(release==null)return Finish("current",0,current);
+            if(NativeUpdatePreviouslyFailed(root,release.Version))return Finish("blocked",0,release.Version);
             await EnsureNativeRollback(dir,key,current,now,Manifest,Stage,ct.Token);
             var staged=await Stage(release,dir,ct.Token);
             try{WritePendingReceipt(dir,staged,bytes);}catch{File.Delete(staged);throw;}
-            await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token);
-            if(UpdateRecoveryRequired(root))return 2;
-            StartExternalUpdateController(root,false);
-            return 0;
-        }catch{return 2;}
+            Report("verifying");
+            if(await ReadPendingReceipt(dir,key,current,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ct.Token)==null)return Finish("error",2);
+            if(UpdateRecoveryRequired(root))return Finish("blocked",2);
+            return StartExternalUpdateController(root,false)?Finish("ready",0,release.Version):Finish("error",2);
+        }catch{return Finish("error",2);}
     }
     static async Task<bool> RollbackProvisionSelfTest(string root,RSA key,long now)
     {
@@ -303,8 +312,12 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             if(!await HandoffSelfTest(root,key,envelope,release,bytes,now))return false;
             if(!await RollbackProvisionSelfTest(root,key,now))return false;
             sig[0]^=1;try{VerifyNativeManifest(Envelope(sig),key,"0.3.0",now);return false;}catch(CryptographicException){}
-            var path=await StageNative(new MemoryStream(bytes),release,root,CancellationToken.None);
-            if(!File.ReadAllBytes(path).SequenceEqual(bytes))return false;
+            var progress=new List<int>();
+            var path=await StageNative(new MemoryStream(bytes),release,root,CancellationToken.None,progress.Add);
+            if(!File.ReadAllBytes(path).SequenceEqual(bytes)||!progress.SequenceEqual(new[]{0,99,100}))return false;
+            var badProgress=new List<int>();
+            try{await StageNative(new MemoryStream(new byte[bytes.Length]),release,root,CancellationToken.None,badProgress.Add);return false;}catch(InvalidDataException){}
+            if(badProgress.Contains(100))return false;
             try{await StageNative(new MemoryStream(new byte[bytes.Length]),release,root,CancellationToken.None);return false;}catch(InvalidDataException){}
             if(Directory.GetFiles(root,"*.pending").Length!=1)return false;
             File.WriteAllText(Path.Combine(root,"wolf-update-notice.txt"),"0.3.1");
@@ -313,6 +326,8 @@ bsZA8YmUX/NUdIsW6RIKSOStZIoFT14oDqQyXKkUSuFDAgMBAAE=
             if(ConsumeUpdateNotice(root,"0.3.1")||!NativeUpdateEnabled(root)||!NativeAutoInstallApproved)return false;
             var marker=Path.Combine(root,"wolf-update-enabled.txt");
             File.WriteAllText(marker,"0");if(NativeUpdateEnabled(root))return false;
+            string? disabledState=null;
+            if(await NativeUpdateCheck(root,(state,_,_)=>disabledState=state)!=0||disabledState!="disabled")return false;
             File.WriteAllText(marker,"1");if(!NativeUpdateEnabled(root))return false;
             File.WriteAllText(marker,"invalid");if(NativeUpdateEnabled(root))return false;
             return !AllowedNativeUri(new Uri("https://evil.example/"));

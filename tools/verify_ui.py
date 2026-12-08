@@ -136,6 +136,11 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
             time.sleep(0.25)
         if not execute("return ['wolf-update-heading','wolf-version-info','wolf-update-check'].every(id=>[...document.querySelectorAll('[data-l10n-id]')].some(e=>e.getAttribute('data-l10n-id')===id && e.getClientRects().length));"):
             raise RuntimeError("WOLF Update card not rendered")
+        call("WebDriver:Navigate", {"url":"about:preferences#about"})
+        until_about=time.monotonic()+30
+        while not execute("return !!document.querySelector('setting-group[groupid=wolfAboutUpdate]')?.getClientRects().length && [...document.querySelectorAll('[data-l10n-id=wolf-gecko-update-heading]')].some(e=>e.getClientRects().length);"):
+            if time.monotonic()>=until_about: raise RuntimeError("Shared WOLF Update card or separate Gecko heading not visible in About")
+            time.sleep(0.25)
         # Native password/download managers must remain accessible. No real credentials.
         for url in ("about:logins", "about:downloads", "about:processes", "about:unloads"):
             call("WebDriver:Navigate", {"url": url})

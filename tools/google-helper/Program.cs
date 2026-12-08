@@ -139,6 +139,7 @@ internal static partial class Program
             if(args.Length==1 && args[0]=="--update-recovery-probe") return UpdateRecoveryRequired(root)?13:0;
             if(args.Length==1 && args[0]=="--native-update-self-test") return await NativeUpdateSelfTest() ? 0 : 1;
             if(args.Length==1 && args[0]=="--native-update-check") return await NativeUpdateCheck(root);
+            if(args.Length==2 && args[0]=="--native-update-ui-check" && args[1] is "sk" or "cs" or "en") return RunUpdateWindow(root,args[1]);
             if(args.Length==1 && args[0]=="--update-notice-status") return ConsumeUpdateNotice(root,InstalledUpdateVersion()) ? 0 : 2;
             if(args.Length==1 && args[0]=="--update-preflight") return UpdatePreflight();
             if(args.Length==1 && args[0]=="--update-status") return UpdateStatus();

@@ -20,19 +20,21 @@ PANE = '''
     module: "chrome://browser/content/preferences/config/wolf-settings.mjs",
   },
 '''
+ABOUT_GROUPS = 'groupIds: ["updates", "support", "newsletter"]'
+ABOUT_GROUPS_WOLF = 'groupIds: ["wolfAboutUpdate", "updates", "support", "newsletter"]'
+ABOUT_IMPORT = 'import { Preferences } from "chrome://global/content/preferences/Preferences.mjs";'
+ABOUT_WOLF_IMPORT = 'import "chrome://browser/content/preferences/config/wolf-settings.mjs";\n'
+ABOUT_GECKO_LABEL = 'l10nId: "update-application-heading",'
+ABOUT_GECKO_WOLF_LABEL = 'l10nId: "wolf-gecko-update-heading",'
 JAR_ANCHOR = "   content/browser/preferences/config/account-sync.mjs"
 JAR = "   content/browser/preferences/config/wolf-settings.mjs              (config/wolf-settings.mjs)\n"
 MODULE = '''// Native WOLF settings; no change to default performance or security policy.
 import { Preferences } from "chrome://global/content/preferences/Preferences.mjs";
 import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
 
-// Start the existing signed updater with its fixed check command.
+// The same signed updater is used in both WOLF Settings and About WOLF Browser.
 const locale=Services.locale.appLocaleAsBCP47.split("-")[0];
-const updateMessages={
-  sk:["Kontrola WOLF Update bola spustená. Ak sa nájde podpísaná aktualizácia, nainštaluje sa po zatvorení prehliadača. Dostupnosť aktualizácie zatiaľ nie je potvrdená.","Aktualizátor nie je dostupný. Použi nainštalovanú verziu WOLF Browser."],
-  cs:["Kontrola WOLF Update byla spuštěna. Pokud se najde podepsaná aktualizace, nainstaluje se po zavření prohlížeče. Dostupnost aktualizace zatím není potvrzena.","Aktualizátor není dostupný. Použij nainstalovanou verzi WOLF Browser."],
-  en:["WOLF Update check started. If a signed update is found, it installs after closing the browser. Availability is not yet confirmed.","Updater unavailable. Use the installed WOLF Browser."],
-}[locale]??["WOLF Update check started; availability is not confirmed.","Updater unavailable."];
+const unavailable={sk:"Aktualizátor nie je dostupný. Použi nainštalovanú verziu WOLF Browser.",cs:"Aktualizátor není dostupný. Použij nainstalovanou verzi WOLF Browser.",en:"Updater unavailable. Use the installed WOLF Browser."};
 function checkWolfUpdate(){
   try{
     if(Services.appinfo.OS!=="WINNT")throw Error("Unsupported platform");
@@ -42,19 +44,17 @@ function checkWolfUpdate(){
     if(!marker.exists()||!marker.isFile()||marker.isSymlink()||!helper.exists()||!helper.isFile()||helper.isSymlink()||helper.parent.isSymlink()||dir.isSymlink())throw Error("Not installed");
     const process=Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
     process.init(helper);
-    process.runAsync(["--native-update-check"],1,null,false);
-    Services.prompt.alert(window,"WOLF Update",updateMessages[0]);
-  }catch{Services.prompt.alert(window,"WOLF Update",updateMessages[1]);}
+    process.runAsync(["--native-update-ui-check",["sk","cs"].includes(locale)?locale:"en"],2,null,false);
+  }catch{Services.prompt.alert(window,"WOLF Update",unavailable[locale]??unavailable.en);}
 }
-Preferences.addSetting({id:"wolfVersionInfo"});
-Preferences.addSetting({id:"wolfUpdateCheck",onUserClick:checkWolfUpdate});
-SettingGroupManager.registerGroup("wolfUpdate",{
-  l10nId:"wolf-update-heading",headingLevel:2,card:"always",
-  items:[
-    {id:"wolfVersionInfo",control:"moz-box-item",l10nId:"wolf-version-info"},
-    {id:"wolfUpdateCheck",control:"moz-box-link",l10nId:"wolf-update-check"},
-  ],
-});
+for(const [group,version,check] of [["wolfUpdate","wolfVersionInfo","wolfUpdateCheck"],["wolfAboutUpdate","wolfAboutVersionInfo","wolfAboutUpdateCheck"]]){
+  Preferences.addSetting({id:version});
+  Preferences.addSetting({id:check,onUserClick:checkWolfUpdate});
+  SettingGroupManager.registerGroup(group,{
+    l10nId:"wolf-update-heading",headingLevel:2,card:"always",
+    items:[{id:version,control:"moz-box-item",l10nId:"wolf-version-info"},{id:check,control:"moz-box-link",l10nId:"wolf-update-check"}],
+  });
+}
 Preferences.addAll([
   { id: "browser.tabs.unloadOnLowMemory", type: "bool" },
   { id: "browser.tabs.remote.warmup.enabled", type: "bool" },
@@ -94,9 +94,9 @@ LOCALES = {
  "en-US": ["WOLF Settings", "Performance and memory", "Unload tabs when memory is low", "Warm up tabs for faster switching", "Native browser tools", "Unload tabs", "Memory and processes", "Password manager", "Downloads", "Website translation settings", "Download settings"],
 }
 UPDATE_LABELS = {
- "sk": ("Verzia WOLF Browser 0.4.7", "Experimentálna verzia. Aktualizácie WOLF sú nezávislé od verzie jadra Gecko.", "Skontrolovať aktualizácie WOLF"),
- "cs": ("Verze WOLF Browser 0.4.7", "Experimentální verze. Aktualizace WOLF jsou nezávislé na verzi jádra Gecko.", "Zkontrolovat aktualizace WOLF"),
- "en-US": ("WOLF Browser version 0.4.7", "Experimental version. WOLF updates are separate from the Gecko engine version.", "Check for WOLF updates"),
+ "sk": ("Verzia WOLF Browser 0.4.8", "Experimentálna verzia. Aktualizácie WOLF sú nezávislé od verzie jadra Gecko.", "Skontrolovať aktualizácie WOLF"),
+ "cs": ("Verze WOLF Browser 0.4.8", "Experimentální verze. Aktualizace WOLF jsou nezávislé na verzi jádra Gecko.", "Zkontrolovat aktualizace WOLF"),
+ "en-US": ("WOLF Browser version 0.4.8", "Experimental version. WOLF updates are separate from the Gecko engine version.", "Check for WOLF updates"),
 }
 def translations(locale):
     title, memory, unload, warmup, links, *labels = LOCALES[locale]
@@ -105,6 +105,7 @@ def translations(locale):
     return (
         "\n# WOLF quick settings\n"
         "wolf-update-heading =\n    .label = WOLF Update\n"
+        f"wolf-gecko-update-heading =\n    .label = {dict(sk='Aktualizácie jadra Gecko', cs='Aktualizace jádra Gecko', **{'en-US':'Gecko engine updates'})[locale]}\n"
         f"wolf-version-info =\n    .label = {version}\n    .description = {description}\n"
         f"wolf-update-check =\n    .label = {check}\n"
         f"wolf-settings-nav = {title}\n    .title = {title}\n"
@@ -129,6 +130,14 @@ def apply(source, l10n):
         base / "jar.mn": (JAR_ANCHOR, JAR),
     }
     output = {p: insert(p.read_text(encoding="utf-8"), a, v) for p,(a,v) in paths.items()}
+    prefs=base / "preferences.js"
+    about=base / "config/about-firefox.mjs"
+    def replace_once(text, old, new):
+        if new in text: return text
+        if text.count(old)!=1: raise RuntimeError("Unexpected About anchor: "+old)
+        return text.replace(old,new,1)
+    output[prefs]=replace_once(output[prefs],ABOUT_GROUPS,ABOUT_GROUPS_WOLF)
+    output[about]=replace_once(insert(about.read_text(encoding="utf-8"),ABOUT_IMPORT,ABOUT_WOLF_IMPORT),ABOUT_GECKO_LABEL,ABOUT_GECKO_WOLF_LABEL)
     for locale in LOCALES:
         p = (source / "browser/locales/en-US/browser/preferences/preferences.ftl" if locale == "en-US"
              else l10n / locale / "browser/browser/preferences/preferences.ftl")
