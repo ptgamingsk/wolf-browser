@@ -25,7 +25,7 @@ jobs:
       - name: Test existing Update and Sync modules together
         shell: pwsh
         run: |
-          node --test update-lab/*.test.mjs sync-lab/*.test.mjs
+          node --test update-lab/*.test.mjs sync-lab/*.test.mjs wolf-cloud/*.test.mjs
           if ($LASTEXITCODE) { throw 'Update or Sync module tests failed' }
       - name: Test WOLF source patch
         run: python -m unittest discover -s tools -p "test_*.py" -v
@@ -167,6 +167,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Locale branding failed' }
           python tools/apply_wolf_settings.py C:\wolf-gecko $l10n
           if ($LASTEXITCODE) { throw 'WOLF settings patch failed' }
+          node --check wolf-cloud/native-ui.mjs
+          if ($LASTEXITCODE) { throw 'WOLF Cloud UI syntax failed' }
           python tools/apply_wolf_sync.py C:\wolf-gecko $l10n
           if ($LASTEXITCODE) { throw 'WOLF Sync preview patch failed' }
       - name: Restore Mozilla download caches

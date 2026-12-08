@@ -133,7 +133,7 @@ export function makeCloud(configuration, transport=globalThis.fetch.bind(globalT
         try{await auth("sendOobCode",{requestType:"VERIFY_EMAIL",idToken:session.token});}
         catch{ /* Account exists; user can explicitly resend. */ }
       }
-      return {email:session.email,verified:session.verified};
+      return {uid:session.uid,email:session.email,verified:session.verified};
     });
   }
   async function sync(local,phrase) {
@@ -161,7 +161,7 @@ export function makeCloud(configuration, transport=globalThis.fetch.bind(globalT
   return Object.freeze({
     signIn:(email,password)=>login(email,password,false),
     register:(email,password)=>login(email,password,true),
-    status:()=>{try{const s=current(false);return {email:s.email,verified:s.verified};}catch{return null;}},
+    status:()=>{try{const s=current(false);return {uid:s.uid,email:s.email,verified:s.verified};}catch{return null;}},
     resendVerification:()=>exclusive(async()=>{await auth("sendOobCode",{requestType:"VERIFY_EMAIL",idToken:current(false).token});}),
     resetPassword:email=>exclusive(async()=>{if(typeof email!=="string"||email.length>254||!email.includes("@"))fail("Invalid email");await auth("sendOobCode",{requestType:"PASSWORD_RESET",email});}),
     signOut:()=>{if(busy)fail("Operation in progress");session=null;},

@@ -152,12 +152,31 @@ def check(exe, profile, expected_profile=None, locale=None, expected_locale=None
                     pane:!!pane && !pane.hidden && pane.getBoundingClientRect().height>0,
                     group:!!group && group.getBoundingClientRect().height>0,
                     status:!!group?.querySelector('[data-l10n-id="wolf-sync-connection"]'),
-                    scope:!!group?.querySelector('[data-l10n-id="wolf-sync-scope"]')};""")
+                    scope:!!group?.querySelector('[data-l10n-id="wolf-sync-scope"]'),
+                    sync:!!group?.querySelector('[data-l10n-id="wolf-cloud-sync"]')};""")
             if all(state.values()):
                 print("WOLF Sync settings preview:",state,flush=True)
                 break
             if time.monotonic() >= until_sync:
                 raise RuntimeError(f"WOLF Sync settings preview not rendered: {state}")
+            time.sleep(0.25)
+        # Native account pane is present; its controls must be inert until cloud configuration exists.
+        call("WebDriver:Navigate", {"url":"about:preferences#wolfAccount"})
+        until_account = time.monotonic() + 30
+        while True:
+            account = execute("""const nav=document.querySelector('#categories [view="paneWolfAccount"]');
+                const pane=document.querySelector('setting-pane[data-category="paneWolfAccount"]');
+                const group=pane?.querySelector('setting-group[groupid="wolfAccountStatus"]');
+                return {nav:!!nav && !nav.hidden, pane:!!pane && !pane.hidden && pane.getBoundingClientRect().height>0,
+                    status:!!group?.querySelector('[data-l10n-id="wolf-cloud-unconfigured"]'),
+                    signin:!!group?.querySelector('[data-l10n-id="wolf-account-signin"]'),
+                    register:!!group?.querySelector('[data-l10n-id="wolf-account-register"]'),
+                    reset:!!group?.querySelector('[data-l10n-id="wolf-account-reset"]')};""")
+            if all(account.values()):
+                print("WOLF Account settings:",account,flush=True)
+                break
+            if time.monotonic() >= until_account:
+                raise RuntimeError(f"WOLF Account settings not rendered: {account}")
             time.sleep(0.25)
         call("WebDriver:Navigate", {"url":"about:home"})
         # Confirm actual browser chrome receives the new style, not just source CSS.

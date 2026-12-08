@@ -1,10 +1,15 @@
-"""Add an isolated WOLF Sync settings preview to pinned Gecko. No data or network access."""
+"""Add native WOLF Account and WOLF Sync settings; unconfigured by default."""
 from pathlib import Path
 import argparse
 
 PREFS = "browser/components/preferences"
 NAV_ANCHOR = '      <html:moz-page-nav-button id="category-home"'
-NAV = '''      <html:moz-page-nav-button id="category-wolf-sync"
+NAV = '''      <html:moz-page-nav-button id="category-wolf-account"
+        view="paneWolfAccount"
+        iconsrc="chrome://browser/skin/sync.svg"
+        data-l10n-id="wolf-account-nav">
+      </html:moz-page-nav-button>
+      <html:moz-page-nav-button id="category-wolf-sync"
         view="paneWolfSync"
         iconsrc="chrome://browser/skin/sync.svg"
         data-l10n-id="wolf-sync-nav">
@@ -12,6 +17,12 @@ NAV = '''      <html:moz-page-nav-button id="category-wolf-sync"
 '''
 PANE_ANCHOR = "\n  sync: {\n"
 PANE = '''
+  wolfAccount: {
+    l10nId: "wolf-account-heading",
+    iconSrc: "chrome://browser/skin/sync.svg",
+    groupIds: ["wolfAccountStatus"],
+    module: "chrome://browser/content/preferences/config/wolf-sync.mjs",
+  },
   wolfSync: {
     l10nId: "wolf-sync-heading",
     iconSrc: "chrome://browser/skin/sync.svg",
@@ -20,43 +31,40 @@ PANE = '''
   },
 '''
 JAR_ANCHOR = "   content/browser/preferences/config/account-sync.mjs"
-JAR = "   content/browser/preferences/config/wolf-sync.mjs                  (config/wolf-sync.mjs)\n"
-MODULE = '''// WOLF Sync lab: only a local status preview; no sync is performed.
-import { Preferences } from "chrome://global/content/preferences/Preferences.mjs";
-import { SettingGroupManager } from "chrome://browser/content/preferences/config/SettingGroupManager.mjs";
+JAR = "   content/browser/preferences/config/wolf-sync.mjs                  (config/wolf-sync.mjs)\n   content/browser/preferences/config/wolf-cloud-core.mjs            (config/wolf-cloud-core.mjs)\n   content/browser/preferences/config/wolf-cloud-config.mjs          (config/wolf-cloud-config.mjs)\n"
+CLOUD = Path(__file__).resolve().parents[1] / "wolf-cloud"
+MODULE = (CLOUD / "native-ui.mjs").read_text(encoding="utf-8")
 
-Preferences.addSetting({ id: "wolfSyncConnectionStatus" });
-Preferences.addSetting({ id: "wolfSyncDataScope" });
-SettingGroupManager.registerGroup("wolfSyncStatus", {
-  l10nId: "wolf-sync-group",
-  headingLevel: 2,
-  card: "always",
-  items: [
-    {
-      id: "wolfSyncConnectionStatus",
-      control: "moz-box-item",
-      l10nId: "wolf-sync-connection",
-      iconSrc: "chrome://global/skin/icons/info.svg",
-    },
-    {
-      id: "wolfSyncDataScope",
-      control: "moz-box-item",
-      l10nId: "wolf-sync-scope",
-    },
-  ],
-});
-'''
 LOCALES = {
-    "en-US": ("Connection", "Not connected — experimental preview",
-              "WOLF Sync does not send or modify any data in this build.",
-              "Planned: bookmarks", "Cloud connection and manual synchronization are not available yet."),
-    "sk": ("Pripojenie", "Nepripojené — experimentálna verzia",
-           "WOLF Sync v tomto zostavení neposiela ani nemení žiadne údaje.",
-           "Pripravujeme: záložky", "Cloudové pripojenie a ručná synchronizácia ešte nie sú dostupné."),
-    "cs": ("Připojení", "Nepřipojeno — experimentální verze",
-           "WOLF Sync v tomto sestavení neodesílá ani nemění žádná data.",
-           "Připravujeme: záložky", "Cloudové připojení a ruční synchronizace zatím nejsou dostupné."),
+    "en-US": ("Connection", "Manual cloud synchronization — test mode",
+              "Only the dedicated folder is synchronized after sign-in and explicit confirmation.",
+              "Scope: bookmarks", "No passwords, history or automatic synchronization."),
+    "sk": ("Pripojenie", "Ručná cloudová synchronizácia — testovací režim",
+           "Iba vyhradený priečinok po prihlásení a výslovnom potvrdení.",
+           "Rozsah: záložky", "Bez hesiel, histórie a automatickej synchronizácie."),
+    "cs": ("Připojení", "Ruční cloudová synchronizace — testovací režim",
+           "Pouze vyhrazená složka po přihlášení a výslovném potvrzení.",
+           "Rozsah: záložky", "Bez hesel, historie a automatické synchronizace."),
 }
+
+ACCOUNT = {
+ "en-US": ["Account", "Cloud not configured", "No requests or credentials accepted until the cloud is connected.", "Cloud configured", "Use a test account; manual synchronization only.", "Sign in", "Create account", "Account status", "Resend verification email", "Reset password", "Sign out", "Prepare WOLF Sync folder", "Sync bookmarks now"],
+ "sk": ["Účet", "Cloud nie je pripojený", "Kým cloud nepripojíme, neprijíma sa žiadne prihlásenie.", "Cloud nakonfigurovaný", "Použi testovací účet; iba ručná synchronizácia.", "Prihlásiť sa", "Vytvoriť účet", "Stav účtu", "Znova odoslať overovací e-mail", "Obnoviť heslo", "Odhlásiť sa", "Pripraviť priečinok WOLF Sync", "Synchronizovať záložky teraz"],
+ "cs": ["Účet", "Cloud není připojen", "Přihlášení není dostupné, dokud nepřipojíme cloud.", "Cloud nakonfigurován", "Použij testovací účet; pouze ruční synchronizace.", "Přihlásit se", "Vytvořit účet", "Stav účtu", "Znovu odeslat ověřovací e-mail", "Obnovit heslo", "Odhlásit se", "Připravit složku WOLF Sync", "Synchronizovat záložky nyní"],
+}
+def account_translations(locale):
+    group, off, off_desc, on, on_desc, *buttons = ACCOUNT[locale]
+    ids = ["wolf-account-signin", "wolf-account-register", "wolf-account-status",
+           "wolf-account-verify", "wolf-account-reset", "wolf-account-signout",
+           "wolf-cloud-folder", "wolf-cloud-sync"]
+    return (
+        "\nwolf-account-nav = WOLF Account\n    .title = WOLF Account\n"
+        "wolf-account-heading =\n    .heading = WOLF Account\n"
+        f"wolf-account-group =\n    .label = {group}\n"
+        f"wolf-cloud-unconfigured =\n    .label = {off}\n    .description = {off_desc}\n"
+        f"wolf-cloud-configured =\n    .label = {on}\n    .description = {on_desc}\n"
+        + "".join(f"{id} =\n    .label = {label}\n" for id, label in zip(ids, buttons))
+    )
 
 def translations(locale):
     group, status, description, scope, scope_description = LOCALES[locale]
@@ -74,7 +82,7 @@ wolf-sync-connection =
 wolf-sync-scope =
     .label = {scope}
     .description = {scope_description}
-"""
+""" + account_translations(locale)
 
 def insert(text, anchor, addition):
     if addition in text:
@@ -108,6 +116,12 @@ def apply(source, l10n):
     if module.exists() and module.read_text(encoding="utf-8") != MODULE:
         raise RuntimeError("Unexpected existing WOLF Sync module")
     output[module] = MODULE
+    for name in ('core.mjs', 'cloud-config.mjs'):
+        dest = base / ('config/wolf-cloud-' + ('core.mjs' if name == 'core.mjs' else 'config.mjs'))
+        content = (CLOUD / name).read_text(encoding='utf-8')
+        if dest.exists() and dest.read_text(encoding='utf-8') != content:
+            raise RuntimeError('Unexpected WOLF cloud module')
+        output[dest] = content
     for p, content in output.items():
         p.write_text(content, encoding="utf-8", newline="\n")
 
