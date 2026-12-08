@@ -20,7 +20,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ptgamingsk/wolf-browser
-      RUN_ID: '47923150458'
+      RUN_ID: '48010161136'
       EXPECTED_SHA: 'b863401b87d1b2bcde38cad7cb00775774031f70'
       EXPECTED_HASH: 'd3dad9e1293345e038e20e617f690396c9431619f26343c20c371072775da473'
       EXPECTED_SIZE: '185944244'
@@ -76,7 +76,7 @@ jobs:
             gh release create "$tag" WOLF-Browser-Setup-x64.exe SHA256SUMS.txt wolf-update-native.json wolf-recovery-native.json \
               --target "$EXPECTED_SHA" --prerelease --latest=false \
               --title "WOLF Browser 0.4.5 — Integrated Preview" \
-              --notes "Windows 11 x64 experimental build. Automatic signed update checks and unattended installation are enabled in source; CI verified repeated installations, rollback and synthetic profile preservation. Signed release metadata is not Windows Authenticode. Version-only candidate for live 0.4.4 to 0.4.5 automatic update acceptance. Cloud Sync is not connected. Do not use real passwords or sensitive accounts. Build: https://github.com/ptgamingsk/wolf-browser/actions/runs/47923150458"
+              --notes "Windows 11 x64 experimental build. Automatic signed update checks and unattended installation are enabled in source; CI verified repeated installations, rollback and synthetic profile preservation. Signed release metadata is not Windows Authenticode. Version-only candidate for live 0.4.4 to 0.4.5 automatic update acceptance. Cloud Sync is not connected. Do not use real passwords or sensitive accounts. Build: https://github.com/ptgamingsk/wolf-browser/actions/runs/48010161136"
           fi
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$EXPECTED_SHA"
           gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e --arg hash "sha256:$EXPECTED_HASH" --argjson size "$EXPECTED_SIZE" '.draft == false and .prerelease == true and any(.assets[]; .name=="WOLF-Browser-Setup-x64.exe" and .digest==$hash and .size==$size and .state=="uploaded")'
