@@ -1,0 +1,40 @@
+name: WOLF Cloud security rules acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wolf-cloud-security-046.yml','security-tests/wolf-cloud-046.test.mjs']
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c96232acecd74cdc1f387b6afa5a954683281af9
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test rules from the exact signed candidate in isolated emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = c96232acecd74cdc1f387b6afa5a954683281af9
+          cp security-tests/wolf-cloud-046.test.mjs candidate/wolf-cloud/security.test.mjs
+          cd candidate/wolf-cloud
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact firebase@11.10.0 @firebase/rules-unit-testing@4.0.1 firebase-tools@14.12.0
+          node_modules/.bin/firebase emulators:exec --non-interactive --project demo-wolf-security --only firestore --config firebase.json "node --test security.test.mjs"
+      - name: Confirm live anonymous reads are still denied (read-only)
+        run: node candidate/wolf-cloud/check-live-denial.mjs
