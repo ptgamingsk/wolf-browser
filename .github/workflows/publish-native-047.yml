@@ -1,0 +1,104 @@
+name: Publish signed WOLF 0.4.7 preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-native-047.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-wolf-native-channel
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ptgamingsk/wolf-browser
+      RUN_ID: '48039170992'
+      EXPECTED_SHA: '4264f6febb49bcf56301b66acc718297a8044cbc'
+      EXPECTED_HASH: '98eb542d4227a94b48de3ef87776037eec169792b3523ed4c870964a089c710a'
+      EXPECTED_SIZE: '185963720'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact successful build and download tested installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$EXPECTED_SHA" '.status == "completed" and .conclusion == "success" and .head_sha == $sha and .head_branch == "wolf-integration-lab" and .head_repository.full_name == "ptgamingsk/wolf-browser"'
+          mkdir -p "$RUNNER_TEMP/wolf-release"
+          gh run download "$RUN_ID" --name WOLF-Browser-0.4.7-integrated-Setup-x64-experimental --dir "$RUNNER_TEMP/wolf-release"
+          cd "$RUNNER_TEMP/wolf-release"
+          test "$(find . -type f | wc -l)" -eq 2
+          test "$(stat -c %s WOLF-Browser-Setup-x64.exe)" = "$EXPECTED_SIZE"
+          test "$(sha256sum WOLF-Browser-Setup-x64.exe | cut -d' ' -f1)" = "$EXPECTED_HASH"
+          test "$(tr -d '\r' < SHA256SUMS.txt | awk '{print $1}')" = "$EXPECTED_HASH"
+      - name: Independently verify signed authorizations and exact installer identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/release-metadata/0.4.7"
+          fingerprint="$(openssl pkey -pubin -in owner-public.pem -outform DER | sha256sum | cut -d' ' -f1)"
+          test "$fingerprint" = d28362d3ee8549b353bf087dcfef0b3e28e78cb5fdff661f1bff0e24fc4cfb34
+          python3 - <<'PY'
+          import base64, json, os, pathlib, subprocess, time
+          now=int(time.time()*1000)
+          for filename,channel,limit in [('wolf-update-native.json','experimental',604800000),('wolf-recovery-native.json','recovery',31536000000)]:
+              envelope=json.loads(pathlib.Path(filename).read_bytes())
+              assert set(envelope)=={'payload','signature'}
+              payload=base64.b64decode(envelope['payload'],validate=True)
+              sig=base64.b64decode(envelope['signature'],validate=True)
+              assert len(sig)==384
+              pathlib.Path('payload.tmp').write_bytes(payload)
+              pathlib.Path('sig.tmp').write_bytes(sig)
+              subprocess.run(['openssl','dgst','-sha256','-verify','owner-public.pem','-signature','sig.tmp','-sigopt','rsa_padding_mode:pss','-sigopt','rsa_pss_saltlen:32','payload.tmp'],check=True)
+              m=json.loads(payload)
+              assert set(m)=={'schema','product','channel','architecture','version','issuedAt','expiresAt','size','sha256','url'}
+              assert (m['schema'],m['product'],m['channel'],m['architecture'],m['version'])==(1,'WOLF Browser',channel,'win-x64','0.4.7')
+              assert 0<=m['issuedAt']<=now+300000 and m['expiresAt']>now and 0<m['expiresAt']-m['issuedAt']<=limit
+              assert m['size']==int(os.environ['EXPECTED_SIZE']) and m['sha256']==os.environ['EXPECTED_HASH']
+              assert m['url']=='https://github.com/ptgamingsk/wolf-browser/releases/download/v0.4.7/WOLF-Browser-Setup-x64.exe'
+              print('Verified:',filename,channel)
+          PY
+          cp wolf-update-native.json wolf-recovery-native.json "$RUNNER_TEMP/wolf-release/"
+      - name: Publish reviewed version and verify assets before enabling metadata channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/wolf-release"
+          tag=v0.4.7
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" WOLF-Browser-Setup-x64.exe SHA256SUMS.txt wolf-update-native.json wolf-recovery-native.json \
+              --target "$EXPECTED_SHA" --prerelease --latest=false \
+              --title "WOLF Browser 0.4.7 — Integrated Preview" \
+              --notes "Windows 11 x64 experimental preview, not stable 1.0.0. Adds a WOLF Update settings card, explicit WOLF version and manual check command for the existing signed updater. Gecko updates remain separate. CI verified packaged controls, installation and consecutive signed update/rollback fixtures. Live manual-check acceptance is pending. WOLF Account and WOLF Sync remain optional test-account features, manual encrypted bookmarks only. No passwords, history or automatic sync; no self-service cloud deletion. Use synthetic data only. Full privacy policy, abuse controls and independent security audit remain open. Metadata signatures are not Authenticode. Build 48039170992."
+          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$EXPECTED_SHA"
+          gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e --arg hash "sha256:$EXPECTED_HASH" --argjson size "$EXPECTED_SIZE" '.draft == false and .prerelease == true and any(.assets[]; .name=="WOLF-Browser-Setup-x64.exe" and .digest==$hash and .size==$size and .state=="uploaded")'
+          for asset in SHA256SUMS.txt wolf-update-native.json wolf-recovery-native.json; do
+            digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+            gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e --arg name "$asset" --arg hash "$digest" 'any(.assets[]; .name==$name and .digest==$hash and .state=="uploaded")'
+          done
+          # Only rotate the known previous channel or accept an idempotent retry.
+          digest="sha256:$(sha256sum wolf-update-native.json | cut -d' ' -f1)"
+          previous="sha256:fcc8b1925b7c3d004575fcb51c793daa9f513c0f3c6f047e229ecba9b103beb6"
+          channel="$(gh api "repos/$GH_REPO/releases/tags/wolf-native-channel")"
+          printf '%s' "$channel" | jq -e --arg old "$previous" --arg new "$digest" '.draft == false and .prerelease == true and (.assets | length)==1 and any(.assets[]; .name=="wolf-update-native.json" and (.digest==$old or .digest==$new) and .state=="uploaded")'
+          current="$(printf '%s' "$channel" | jq -r '.assets[] | select(.name=="wolf-update-native.json") | .digest')"
+          if [ "$current" = "$previous" ]; then
+            # Replacing a GitHub release asset is not atomic; on failure restore the previous metadata.
+            mkdir -p "$RUNNER_TEMP/previous-channel"
+            gh release download wolf-native-channel --pattern wolf-update-native.json --dir "$RUNNER_TEMP/previous-channel"
+            test "sha256:$(sha256sum "$RUNNER_TEMP/previous-channel/wolf-update-native.json" | cut -d' ' -f1)" = "$previous"
+            if ! gh release upload wolf-native-channel wolf-update-native.json --clobber; then
+              gh release upload wolf-native-channel "$RUNNER_TEMP/previous-channel/wolf-update-native.json" --clobber || true
+              exit 1
+            fi
+          fi
+          digest="sha256:$(sha256sum wolf-update-native.json | cut -d' ' -f1)"
+          gh api "repos/$GH_REPO/releases/tags/wolf-native-channel" | jq -e --arg hash "$digest" '.draft == false and .prerelease == true and any(.assets[]; .name=="wolf-update-native.json" and .digest==$hash and .state=="uploaded")'
